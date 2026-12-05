@@ -1,25 +1,60 @@
 {
   "expo": {
-    "name": "GEO-VOICE",
-    "slug": "GEO-VOICE",
-    "version": "1.0.0",
+    "name": "GeoVoice",
+    "slug": "geo-voice",
+    "version": "2.0.0",
+    "scheme": "geovoice",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
     "ios": {
-      "supportsTablet": true
+      "bundleIdentifier": "com.geovoice.app",
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "GeoVoice 需要取得您的位置，為您即時導覽周邊文史景點與社區生活圈。",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "GeoVoice 需要背景定位權限，以在您接近特色地標時透過地理圍欄主動發送語音導覽提醒。",
+        "UIBackgroundModes": [
+          "location",
+          "audio"
+        ]
+      }
     },
     "android": {
+      "package": "com.geovoice.app",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#0B0F19",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION",
+        "POST_NOTIFICATIONS",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_LOCATION"
+      ],
       "predictiveBackGestureEnabled": false
     },
-    "web": {
-      "favicon": "./assets/favicon.png"
-    }
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "GeoVoice 需要背景定位權限以提供 150m 地標地理圍欄提醒。",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "enableBackgroundPlayback": true
+        }
+      ],
+      "expo-notifications",
+      "./plugins/withNativeShortcuts.js",
+      "expo-asset"
+    ]
   }
 }

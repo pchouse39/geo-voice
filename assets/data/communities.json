@@ -1,0 +1,32 @@
+[
+  {
+    "id": "tw-tpe-taipei101-sample",
+    "name": "信義帝寶示範社區",
+    "district": "信義區",
+    "road": "信義路五段",
+    "lat": 25.033964,
+    "lng": 121.564468,
+    "floors": 28,
+    "builtYear": 2012
+  },
+  {
+    "id": "tw-tpe-daan-sample",
+    "name": "大安森林首府",
+    "district": "大安區",
+    "road": "新生南路二段",
+    "lat": 25.030985,
+    "lng": 121.535553,
+    "floors": 22,
+    "builtYear": 2016
+  },
+  {
+    "id": "tw-ntp-banqiao-sample",
+    "name": "新板特區巨蛋花園",
+    "district": "板橋區",
+    "road": "縣民大道二段",
+    "lat": 25.014279,
+    "lng": 121.463726,
+    "floors": 33,
+    "builtYear": 2018
+  }
+]

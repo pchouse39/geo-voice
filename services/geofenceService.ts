@@ -1,0 +1,213 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Location from 'expo-location';
+import * as Notifications from 'expo-notifications';
+import * as TaskManager from 'expo-task-manager';
+import { Platform } from 'react-native';
+import { fetchWikiGeoSearch } from './locationService';
+import { SPATIAL_CONFIG } from './spatialConfig';
+
+const GEOFENCE_COOLDOWN_KEY = '@geovoice/geofence_cooldown_v2';
+const GEOFENCE_LANDMARKS_KEY = '@geovoice/geofence_landmarks_v2';
+
+interface GeofenceTaskData {
+  eventType: Location.GeofencingEventType;
+  region: Location.LocationRegion;
+}
+
+type LandmarkMetaMap = Record<string, { title: string; lat: number; lng: number }>;
+type CooldownMap = Record<string, number>;
+
+// 全域通知前景處理器
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+  }),
+});
+
+/**
+ * 註冊背景地理圍欄任務（必須在模組頂層定義）。
+ */
+if (!TaskManager.isTaskDefined(SPATIAL_CONFIG.GEOFENCE_TASK_NAME)) {
+  TaskManager.defineTask<GeofenceTaskData>(
+    SPATIAL_CONFIG.GEOFENCE_TASK_NAME,
+    async ({ data, error }) => {
+      if (error || !data) return;
+      if (data.eventType !== Location.GeofencingEventType.Enter) return;
+
+      const regionId = data.region.identifier;
+      if (!regionId) return;
+
+      try {
+        const now = Date.now();
+        const [rawCooldown, rawMeta] = await Promise.all([
+          AsyncStorage.getItem(GEOFENCE_COOLDOWN_KEY),
+          AsyncStorage.getItem(GEOFENCE_LANDMARKS_KEY),
+        ]);
+
+        const cooldowns: CooldownMap = rawCooldown ? JSON.parse(rawCooldown) : {};
+        const lastSentAt = cooldowns[regionId] ?? 0;
+
+        // 6 小時內已推播過則跳過
+        if (now - lastSentAt < SPATIAL_CONFIG.GEOFENCE_COOLDOWN_MS) {
+          return;
+        }
+
+        const metaMap: LandmarkMetaMap = rawMeta ? JSON.parse(rawMeta) : {};
+        const landmarkTitle = metaMap[regionId]?.title || '附近特色地標';
+
+        // 清理過期冷卻紀錄並寫入本次推播時間
+        const nextCooldowns: CooldownMap = {};
+        for (const [key, ts] of Object.entries(cooldowns)) {
+          if (now - ts < SPATIAL_CONFIG.GEOFENCE_COOLDOWN_MS) {
+            nextCooldowns[key] = ts;
+          }
+        }
+        nextCooldowns[regionId] = now;
+        await AsyncStorage.setItem(
+          GEOFENCE_COOLDOWN_KEY,
+          JSON.stringify(nextCooldowns)
+        );
+
+        await Notifications.scheduleNotificationAsync({
+          content: {
+            title: `探索附近：${landmarkTitle}`,
+            body: `您已進入「${landmarkTitle}」150 公尺範圍，點擊立即收聽語音導覽。`,
+            sound: true,
+            priority: Notifications.AndroidNotificationPriority.MAX,
+            categoryIdentifier: SPATIAL_CONFIG.NOTIFICATION_CATEGORY_ID,
+            data: {
+              url: SPATIAL_CONFIG.NARRATE_DEEP_LINK,
+              landmarkTitle,
+              regionId,
+            },
+          },
+          trigger: null,
+        });
+      } catch (err) {
+        console.warn('[GeofenceTask] 處理圍欄進入事件失敗:', err);
+      }
+    }
+  );
+}
+
+/**
+ * 初始化通知頻道與「▶️ 立即收聽」互動按鈕。
+ */
+export async function setupGeofenceNotifications(): Promise<boolean> {
+  const { status: existingStatus } = await Notifications.getPermissionsAsync();
+  let finalStatus = existingStatus;
+  if (existingStatus !== 'granted') {
+    const { status } = await Notifications.requestPermissionsAsync();
+    finalStatus = status;
+  }
+  if (finalStatus !== 'granted') {
+    return false;
+  }
+
+  if (Platform.OS === 'android') {
+    await Notifications.setNotificationChannelAsync(
+      SPATIAL_CONFIG.ANDROID_NOTIFICATION_CHANNEL_ID,
+      {
+        name: 'GeoVoice 地標導覽通知',
+        importance: Notifications.AndroidImportance.MAX,
+        vibrationPattern: [0, 200, 100, 200],
+        enableLights: true,
+      }
+    );
+  }
+
+  await Notifications.setNotificationCategoryAsync(
+    SPATIAL_CONFIG.NOTIFICATION_CATEGORY_ID,
+    [
+      {
+        identifier: SPATIAL_CONFIG.NOTIFICATION_ACTION_PLAY_NOW,
+        buttonTitle: '▶️ 立即收聽',
+        options: {
+          opensAppToForeground: true,
+        },
+      },
+    ]
+  );
+
+  return true;
+}
+
+/**
+ * 每次位置更新時，從中文維基百科 GeoSearch 抓取 1.5km 內前 10 大地標並註冊 150m 地理圍欄。
+ */
+export async function syncGeofencesForPosition(
+  lat: number,
+  lng: number
+): Promise<number> {
+  try {
+    const fg = await Location.getForegroundPermissionsAsync();
+    const bg = await Location.getBackgroundPermissionsAsync();
+    if (fg.status !== 'granted' || bg.status !== 'granted') {
+      return 0;
+    }
+
+    const landmarks = await fetchWikiGeoSearch(
+      lat,
+      lng,
+      SPATIAL_CONFIG.GEOFENCE_SCAN_RADIUS_M,
+      SPATIAL_CONFIG.GEOFENCE_MAX_LANDMARKS
+    );
+
+    if (landmarks.length === 0) return 0;
+
+    const metaMap: LandmarkMetaMap = {};
+    const regions: Location.LocationRegion[] = landmarks.map((lm) => {
+      const identifier = `wiki-${lm.pageid}`;
+      metaMap[identifier] = {
+        title: lm.title,
+        lat: lm.lat,
+        lng: lm.lng,
+      };
+      return {
+        identifier,
+        latitude: lm.lat,
+        longitude: lm.lng,
+        radius: SPATIAL_CONFIG.GEOFENCE_TRIGGER_RADIUS_M,
+        notifyOnEnter: true,
+        notifyOnExit: false,
+      };
+    });
+
+    await AsyncStorage.setItem(GEOFENCE_LANDMARKS_KEY, JSON.stringify(metaMap));
+    await Location.startGeofencingAsync(
+      SPATIAL_CONFIG.GEOFENCE_TASK_NAME,
+      regions
+    );
+
+    return regions.length;
+  } catch (err) {
+    console.warn('[GeofenceService] 註冊地理圍欄失敗:', err);
+    return 0;
+  }
+}
+
+/**
+ * 監聽通知點擊或「▶️ 立即收聽」按鈕事件，觸發語音導覽回呼。
+ */
+export function subscribeGeofenceNotificationTrigger(
+  onTriggerNarrate: () => void
+): () => void {
+  const subscription = Notifications.addNotificationResponseReceivedListener(
+    (response) => {
+      const actionId = response.actionIdentifier;
+      const url = response.notification.request.content.data?.url;
+      if (
+        actionId === SPATIAL_CONFIG.NOTIFICATION_ACTION_PLAY_NOW ||
+        actionId === Notifications.DEFAULT_ACTION_IDENTIFIER ||
+        url === SPATIAL_CONFIG.NARRATE_DEEP_LINK
+      ) {
+        onTriggerNarrate();
+      }
+    }
+  );
+
+  return () => subscription.remove();
+}

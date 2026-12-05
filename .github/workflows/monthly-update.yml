@@ -1,0 +1,39 @@
+name: Monthly Community Database Update
+
+on:
+  schedule:
+    # 每月 15 日 UTC 03:00（台灣時間 11:00）自動執行
+    - cron: '0 3 15 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-communities:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run Taiwan MOI LVR ETL
+        run: python scripts/etl_communities.py --mode remote
+
+      - name: Commit and push if database updated
+        run: |
+          if [[ -n "$(git status --porcelain assets/data/)" ]]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add assets/data/communities.json assets/data/version.json scripts/geocode_cache.json
+            git commit -m "chore(data): monthly update Taiwan LVR community database"
+            git push origin HEAD:main
+          else
+            echo "No changes to community database."
+          fi
