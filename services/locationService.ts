@@ -21,7 +21,14 @@ export interface WikiLandmark {
 export interface OsmPoi {
   id: string;
   name: string;
-  category: 'culture' | 'building' | 'park' | 'school' | 'library' | 'market';
+  category:
+    | 'building'
+    | 'hospital'
+    | 'transit'
+    | 'fuel'
+    | 'park'
+    | 'school'
+    | 'market';
   lat: number;
   lng: number;
   distanceM: number;
@@ -57,7 +64,7 @@ export interface SpatialEnvironmentData {
   sensor: SensorSnapshot;
   address: ReverseGeocodeInfo;
   wikiLandmarks: WikiLandmark[];
-  culturalPois: OsmPoi[];
+  hotspotPois: OsmPoi[];
   osmBuildings: OsmPoi[];
   livingFacilities: OsmPoi[];
   cacheHit: boolean;
@@ -285,29 +292,30 @@ async function fetchOverpassCompound(
   lat: number,
   lng: number
 ): Promise<RawSpatialCache['rawOsm']> {
-  const rCulture = SPATIAL_CONFIG.NEARBY_SCAN_RADIUS_M;
+  const rScan = SPATIAL_CONFIG.NEARBY_SCAN_RADIUS_M;
   const rBuilding = SPATIAL_CONFIG.COMMUNITY_LOCK_RADIUS_M;
 
-  // 單次複合查詢文史地標、社區大樓 building:levels、公園/學校/圖書館/超市，並強制加上 out center;
+  // 單次複合查詢：社區大樓 (250m)、載客熱點（醫院/車站/學校/商場）、司機補給點（公園/加油站/公廁/超商）
   const query = `
 [out:json][timeout:10];
 (
-  nwr["historic"](around:${rCulture},${lat},${lng});
-  nwr["tourism"~"^(attraction|museum|monument|memorial|viewpoint|artwork)$"](around:${rCulture},${lat},${lng});
-  nwr["amenity"="place_of_worship"]["name"](around:${rCulture},${lat},${lng});
   nwr["building"]["building:levels"](around:${rBuilding},${lat},${lng});
   nwr["building"="apartments"]["name"](around:${rBuilding},${lat},${lng});
   nwr["building"="residential"]["name"](around:${rBuilding},${lat},${lng});
-  nwr["leisure"="park"]["name"](around:${rCulture},${lat},${lng});
-  nwr["amenity"~"^(school|library)$"]["name"](around:${rCulture},${lat},${lng});
-  nwr["shop"~"^(supermarket|convenience)$"]["name"](around:${rCulture},${lat},${lng});
+  nwr["amenity"~"^(hospital|clinic|school|university|bus_station|marketplace|fuel|toilets)$"]["name"](around:${rScan},${lat},${lng});
+  nwr["railway"~"^(station|halt)$"]["name"](around:${rScan},${lat},${lng});
+  nwr["leisure"="park"]["name"](around:${rScan},${lat},${lng});
+  nwr["shop"~"^(supermarket|mall|department_store|convenience)$"]["name"](around:${rScan},${lat},${lng});
 );
 out center;
 `.trim();
 
   const res = await fetchWithTimeout(SPATIAL_CONFIG.OVERPASS_API_URL, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      Accept: 'application/json',
+    },
     body: `data=${encodeURIComponent(query)}`,
   });
   if (!res.ok) {
@@ -326,7 +334,7 @@ out center;
       continue;
     }
 
-    let category: OsmPoi['category'] = 'culture';
+    let category: OsmPoi['category'] = 'market';
     let levels: number | undefined;
 
     if (tags.building) {
@@ -335,16 +343,18 @@ out center;
       if (Number.isFinite(parsedLevels) && parsedLevels > 0) {
         levels = parsedLevels;
       }
+    } else if (tags.railway || tags.amenity === 'bus_station') {
+      category = 'transit';
+    } else if (tags.amenity === 'hospital' || tags.amenity === 'clinic') {
+      category = 'hospital';
+    } else if (tags.amenity === 'fuel' || tags.amenity === 'toilets') {
+      category = 'fuel';
     } else if (tags.leisure === 'park') {
       category = 'park';
-    } else if (tags.amenity === 'school') {
+    } else if (tags.amenity === 'school' || tags.amenity === 'university') {
       category = 'school';
-    } else if (tags.amenity === 'library') {
-      category = 'library';
-    } else if (tags.shop === 'supermarket' || tags.shop === 'convenience') {
-      category = 'market';
     } else {
-      category = 'culture';
+      category = 'market';
     }
 
     results.push({
@@ -369,7 +379,7 @@ function enrichSpatialItems(
   raw: RawSpatialCache
 ): {
   wikiLandmarks: WikiLandmark[];
-  culturalPois: OsmPoi[];
+  hotspotPois: OsmPoi[];
   osmBuildings: OsmPoi[];
   livingFacilities: OsmPoi[];
 } {
@@ -399,28 +409,23 @@ function enrichSpatialItems(
     ...computeMetrics(item.lat, item.lng),
   }));
 
-  const culturalPois = enrichedOsm
-    .filter((i) => i.category === 'culture')
+  const hotspotPois = enrichedOsm
+    .filter((i) =>
+      ['hospital', 'transit', 'school', 'market'].includes(i.category)
+    )
     .sort((a, b) => a.distanceM - b.distanceM);
 
   const osmBuildings = enrichedOsm
     .filter((i) => i.category === 'building')
-    .sort((a, b) => {
-      if (canUseDirectionalLock && a.isInSight !== b.isInSight) {
-        return a.isInSight ? -1 : 1;
-      }
-      return a.distanceM - b.distanceM;
-    });
+    .sort((a, b) => a.distanceM - b.distanceM);
 
   const livingFacilities = enrichedOsm
-    .filter((i) =>
-      ['park', 'school', 'library', 'market'].includes(i.category)
-    )
+    .filter((i) => ['park', 'fuel', 'market'].includes(i.category))
     .sort((a, b) => a.distanceM - b.distanceM);
 
   return {
     wikiLandmarks,
-    culturalPois,
+    hotspotPois,
     osmBuildings,
     livingFacilities,
   };
@@ -528,7 +533,7 @@ export async function getSpatialEnvironment(): Promise<SpatialEnvironmentData> {
   const rawWiki = wikiRes.status === 'fulfilled' ? wikiRes.value : [];
   const rawOsm = overpassRes.status === 'fulfilled' ? overpassRes.value : [];
 
-  spatialCache = {
+  const nextCache: RawSpatialCache = {
     lat,
     lng,
     timestamp: now,
@@ -537,12 +542,20 @@ export async function getSpatialEnvironment(): Promise<SpatialEnvironmentData> {
     rawOsm,
   };
 
+  // 僅在地址與 Overpass 圖資皆成功取得時才寫入快取，避免網路異常時鎖死空白結果 5 分鐘
+  if (
+    nominatimRes.status === 'fulfilled' &&
+    overpassRes.status === 'fulfilled'
+  ) {
+    spatialCache = nextCache;
+  }
+
   const enriched = enrichSpatialItems(
     lat,
     lng,
     headingDeg,
     canUseDirectionalLock,
-    spatialCache
+    nextCache
   );
 
   return {

@@ -51,7 +51,7 @@ export const SPATIAL_CONFIG = {
   // 社區資料庫 jsDelivr CDN 熱更新端點（可透過環境變數覆寫）
   COMMUNITY_CDN_BASE_URL:
     process.env.EXPO_PUBLIC_COMMUNITY_CDN_URL ||
-    'https://cdn.jsdelivr.net/gh/geovoice-app/geo-voice@main/assets/data',
+    'https://cdn.jsdelivr.net/gh/pchouse39/geo-voice@main/assets/data',
 
   // Deep Link 與通知常數
   APP_SCHEME: 'geovoice',
@@ -61,5 +61,5 @@ export const SPATIAL_CONFIG = {
   ANDROID_NOTIFICATION_CHANNEL_ID: 'geovoice-geofence',
 } as const;
 
-export type ExploreMode = 'culture' | 'community';
+export type ExploreMode = 'unified';
 export type StoryLayer = 1 | 2 | 3;

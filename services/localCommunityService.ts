@@ -51,6 +51,21 @@ let memoryVersion: CommunityVersionInfo =
 let initialized = false;
 
 /**
+ * 逐段以數值比較版本字串（例如 2026.12.05.10 > 2026.12.05.2）。
+ */
+function compareVersions(a: string, b: string): number {
+  const pa = a.split('.').map((n) => Number.parseInt(n, 10) || 0);
+  const pb = b.split('.').map((n) => Number.parseInt(n, 10) || 0);
+  const len = Math.max(pa.length, pb.length);
+  for (let i = 0; i < len; i++) {
+    const va = pa[i] ?? 0;
+    const vb = pb[i] ?? 0;
+    if (va !== vb) return va > vb ? 1 : -1;
+  }
+  return 0;
+}
+
+/**
  * 從 AsyncStorage 載入已快取的建案資料至記憶體，若無則維持內建資料庫。
  */
 export async function initCommunityStore(): Promise<CommunityVersionInfo> {
@@ -67,7 +82,7 @@ export async function initCommunityStore(): Promise<CommunityVersionInfo> {
       if (
         Array.isArray(parsedData) &&
         parsedData.length > 0 &&
-        parsedVer.version >= memoryVersion.version
+        compareVersions(parsedVer.version, memoryVersion.version) >= 0
       ) {
         memoryVersion = parsedVer;
         memoryCommunities = parsedData;
@@ -107,7 +122,10 @@ export async function syncCommunityDatabase(): Promise<{
     }
 
     const remoteVer: CommunityVersionInfo = await verRes.json();
-    if (!remoteVer?.version || remoteVer.version <= memoryVersion.version) {
+    if (
+      !remoteVer?.version ||
+      compareVersions(remoteVer.version, memoryVersion.version) <= 0
+    ) {
       return { updated: false, versionInfo: memoryVersion };
     }
 
@@ -161,6 +179,13 @@ export async function findNearbyCommunities(
 
   const govMatches: MatchedCommunity[] = [];
   for (const item of memoryCommunities) {
+    // 經緯度矩形預篩（0.004 度約 440m），免除遠距資料之三角函數運算
+    if (
+      Math.abs(item.lat - lat) > 0.004 ||
+      Math.abs(item.lng - lng) > 0.004
+    ) {
+      continue;
+    }
     const distanceM = Math.round(haversineDistanceM(lat, lng, item.lat, item.lng));
     if (distanceM > SPATIAL_CONFIG.COMMUNITY_LOCK_RADIUS_M) continue;
 
@@ -217,14 +242,10 @@ export async function findNearbyCommunities(
 
   const merged = [...govMatches, ...osmMatches];
 
-  // 排序策略：
-  // 1. 若啟用視線鎖定，正前方 (±40°) 優先
-  // 2. 優先採用政府實價登錄資料
-  // 3. 依距離由近到遠排序
+  // 排序策略（周圍 250m 全向）：
+  // 1. 距離相近（< 35m）時優先採用政府實價登錄資料
+  // 2. 依距離由近到遠排序
   return merged.sort((a, b) => {
-    if (canUseDirectionalLock && a.isInSight !== b.isInSight) {
-      return a.isInSight ? -1 : 1;
-    }
     if (a.source !== b.source && Math.abs(a.distanceM - b.distanceM) < 35) {
       return a.source === 'gov_lvr' ? -1 : 1;
     }

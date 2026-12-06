@@ -1,41 +1,38 @@
-This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
+# AGENTS.md — GeoVoice (Expo SDK 58 / React Native 0.88 + TypeScript)
 
-## Expo has changed — do not trust your training data
+This is an Expo / React Native mobile application (`GeoVoice` v2.0). Prioritize mobile-first patterns, offline resilience, battery/network efficiency, and cross-platform compatibility.
 
-Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:
+## Expo SDK & Runtime Rules
 
-1. Read the major version of the `expo` package in `package.json`.
-2. Fetch the matching versioned docs: `https://docs.expo.dev/versions/v<major>.0.0/`
-3. For anything else, fetch https://docs.expo.dev/llms.txt — an index of all Expo docs with corrections to common LLM misconceptions. Follow its links to the specific page you need; never answer from memory.
+- Current Expo major version in `package.json`: **SDK 58** (`~58.1.1`), React `19.3.0`, React Native `0.88.1`, TypeScript `~6.0.3`.
+- Always verify Expo SDK 58 APIs against official docs (`https://docs.expo.dev/versions/v58.0.0/` or `https://docs.expo.dev/llms.txt`) before changing native modules.
+- **Audio**: Use `expo-audio` (`setAudioModeAsync` with `playsInSilentMode`, `shouldPlayInBackground`, `interruptionMode: 'duckOthers'`) — do NOT use legacy `expo-av`.
+- **Runtime compatibility**: Code runs on Hermes (React Native), not browser DOM or Node.js. Do NOT use browser-only APIs (`window`, `document`) or `AbortSignal.timeout()` without checking Hermes support; use `AbortController` + `setTimeout` + `clearTimeout`.
+
+## Project Architecture (Single-Screen Walkie-Talkie)
+
+- Entry point: `index.ts` registers `App.tsx` directly (no `expo-router` / `src/app/` directory in this project).
+- Keep all spatial, sensor, AI, speech, memory, and geofence business logic in `services/`:
+  - `services/spatialConfig.ts`: Central constants (geofence radii, ±40° sightline angle, speed thresholds, cache TTL, API endpoints, Gemini model fallback list).
+  - `services/locationService.ts`: GPS + compass heading, sensor degradation (> 25 m or uncalibrated compass), 3-tier speed spike filter + EMA, 50 m / 5 min spatial cache, and `Promise.allSettled` calls to Nominatim, Zh-Wiki GeoSearch, and Overpass QL (`out center;`).
+  - `services/localCommunityService.ts`: In-memory + AsyncStorage + bundled `assets/data/communities.json` with jsDelivr CDN hot-updates (`compareVersions` numeric comparison).
+  - `services/memoryService.ts`: 24h TTL narration memory and 200 m / 2h 3-layer story relay tracking.
+  - `services/geminiService.ts`: Dynamic prompt matrix (high-speed flash, culture 3-layer, community & lifestyle without fabricated prices) with 404 model fallback (`gemini-3.5-flash-lite` -> `gemini-3-flash-preview` -> `gemini-2.5-flash-lite`).
+  - `services/speechService.ts`: `expo-audio` Audio Ducking + `expo-speech` (`zh-TW`).
+  - `services/geofenceService.ts`: `expo-task-manager` background geofencing + `expo-notifications` (`PLAY_NOW` action, 6h cooldown).
+- Native shortcuts config plugin: `plugins/withNativeShortcuts.js` (generates iOS `NarrateLocationIntent.swift` and Android `GeoVoiceTileService.kt`).
+- Data pipeline: `scripts/etl_communities.py` (Python 3.13+ compatible SSL context clearing `VERIFY_X509_STRICT` for Taiwan government certificates) + `.github/workflows/monthly-update.yml`.
 
 ## Commands
 
-Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).
-
 ```bash
-npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — resolves SDK-compatible versions
-npx expo start              # start the dev server
-npx expo lint               # lint
-npx tsc --noEmit            # typecheck
-npx expo-doctor             # diagnose dependency and config issues
-npx expo install --fix      # fix incompatible package versions
+npx expo install <package>  # ALWAYS use instead of npm install for Expo SDK-compatible versions
+npx tsc --noEmit            # Typecheck (must pass before finishing any TS change)
+npx expo-doctor             # Diagnose dependency and config schema issues
+python -m py_compile scripts/etl_communities.py  # Verify Python ETL syntax
 ```
 
-Run lint and typecheck before declaring any task done.
+## Native Build Notes (Windows)
 
-## Navigation & Routing
-
-- Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
-- Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
-- Docs: https://docs.expo.dev/router/introduction.md
-
-## Building with EAS
-
-Use EAS to build, sign, and submit the app in the cloud (`eas build`, `eas submit`) and to ship over-the-air updates (`eas update`) — no local Xcode or Android Studio required. Run EAS CLI as `bunx eas-cli <command>` in Bun projects, or `npx eas-cli@latest <command>` otherwise; substitute that for bare `eas` in docs examples.
-Docs: https://docs.expo.dev/eas/index.md
-
-## Rules
-
-- If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
-- Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
-- Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+- `android/` is generated by `expo prebuild` and gitignored. Re-run `npx expo prebuild` only when `app.json` or `plugins/withNativeShortcuts.js` changes.
+- When building Release APK locally via `android/gradlew.bat assembleRelease`, load `.env` variables into the shell process first so `EXPO_PUBLIC_*` keys are embedded in `index.android.bundle`, and ensure `ANDROID_HOME` and `JAVA_HOME` (`C:\Program Files\Android\Android Studio\jbr`) are set.

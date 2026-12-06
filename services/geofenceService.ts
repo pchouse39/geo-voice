@@ -189,6 +189,31 @@ export async function syncGeofencesForPosition(
   }
 }
 
+function isNarrateNotificationResponse(
+  response: Notifications.NotificationResponse | null | undefined
+): boolean {
+  if (!response) return false;
+  const actionId = response.actionIdentifier;
+  const url = response.notification.request.content.data?.url;
+  return (
+    actionId === SPATIAL_CONFIG.NOTIFICATION_ACTION_PLAY_NOW ||
+    actionId === Notifications.DEFAULT_ACTION_IDENTIFIER ||
+    url === SPATIAL_CONFIG.NARRATE_DEEP_LINK
+  );
+}
+
+/**
+ * 冷啟動檢查是否由地理圍欄通知點擊或「立即收聽」按鈕喚醒。
+ */
+export async function checkInitialNotificationTrigger(): Promise<boolean> {
+  try {
+    const lastResponse = await Notifications.getLastNotificationResponseAsync();
+    return isNarrateNotificationResponse(lastResponse);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * 監聽通知點擊或「▶️ 立即收聽」按鈕事件，觸發語音導覽回呼。
  */
@@ -197,13 +222,7 @@ export function subscribeGeofenceNotificationTrigger(
 ): () => void {
   const subscription = Notifications.addNotificationResponseReceivedListener(
     (response) => {
-      const actionId = response.actionIdentifier;
-      const url = response.notification.request.content.data?.url;
-      if (
-        actionId === SPATIAL_CONFIG.NOTIFICATION_ACTION_PLAY_NOW ||
-        actionId === Notifications.DEFAULT_ACTION_IDENTIFIER ||
-        url === SPATIAL_CONFIG.NARRATE_DEEP_LINK
-      ) {
+      if (isNarrateNotificationResponse(response)) {
         onTriggerNarrate();
       }
     }
