@@ -23,6 +23,7 @@ from typing import Any, Dict, List, Optional, Tuple
 ROOT_DIR = Path(__file__).resolve().parent.parent
 ASSETS_DATA_DIR = ROOT_DIR / "assets" / "data"
 COMMUNITIES_PATH = ASSETS_DATA_DIR / "communities.json"
+POIS_PATH = ASSETS_DATA_DIR / "pois.json"
 VERSION_PATH = ASSETS_DATA_DIR / "version.json"
 GEOCODE_CACHE_PATH = Path(__file__).resolve().parent / "geocode_cache.json"
 
@@ -277,6 +278,7 @@ def fetch_osm_communities_by_city(city_key: str) -> List[Dict[str, Any]]:
         f"[out:json][timeout:45];"
         f"("
         f'nwr["building"~"^(apartments|residential)$"]["name"]({bbox});'
+        f'nwr["building"="yes"]["building:levels"]["name"]({bbox});'
         f'nwr["landuse"="residential"]["name"]({bbox});'
         f");out center;"
     )
@@ -336,6 +338,83 @@ def fetch_osm_communities_by_city(city_key: str) -> List[Dict[str, Any]]:
     return records
 
 
+def fetch_osm_pois_by_city(city_key: str) -> List[Dict[str, Any]]:
+    """從 Overpass API 依縣市範圍擷取超商、加油站、醫院與軌道站點（輕量離線備援用）。"""
+    if city_key not in TAIWAN_CITY_BBOXES:
+        raise ValueError(f"不支援的縣市代碼: {city_key}")
+
+    city_label, bbox = TAIWAN_CITY_BBOXES[city_key]
+    query = (
+        f"[out:json][timeout:45];"
+        f"("
+        f'nwr["shop"="convenience"]({bbox});'
+        f'nwr["amenity"~"^(fuel|hospital)$"]({bbox});'
+        f'nwr["railway"~"^(station|halt)$"]["name"]({bbox});'
+        f'nwr["station"~"^(subway|light_rail)$"]["name"]({bbox});'
+        f");out center;"
+    )
+    payload = urllib.parse.urlencode({"data": query}).encode("utf-8")
+
+    data = None
+    for endpoint in OVERPASS_ENDPOINTS:
+        req = urllib.request.Request(
+            endpoint,
+            data=payload,
+            headers={
+                "Content-Type": "application/x-www-form-urlencoded",
+                "User-Agent": USER_AGENT,
+                "Accept": "application/json",
+            },
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=55, context=SSL_CONTEXT) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                break
+        except Exception:
+            continue
+
+    if not isinstance(data, dict):
+        print(f"警告：Overpass 節點目前皆無法取得 {city_label} 補給/熱點資料。")
+        return []
+
+    records: List[Dict[str, Any]] = []
+    for el in data.get("elements", []):
+        tags = el.get("tags") or {}
+        lat = el.get("lat") or (el.get("center") or {}).get("lat")
+        lng = el.get("lon") or (el.get("center") or {}).get("lon")
+        if lat is None or lng is None:
+            continue
+
+        cat = ""
+        default_name = ""
+        if tags.get("railway") or tags.get("station"):
+            cat = "transit"
+        elif tags.get("amenity") == "hospital":
+            cat = "hospital"
+            default_name = "醫院"
+        elif tags.get("amenity") == "fuel":
+            cat = "fuel"
+            default_name = "加油站"
+        elif tags.get("shop") == "convenience":
+            cat = "market"
+            default_name = "便利商店"
+        else:
+            continue
+
+        name = (tags.get("name") or tags.get("name:zh") or tags.get("brand") or default_name).strip()
+        if not name:
+            continue
+
+        records.append({
+            "n": name,
+            "c": cat,
+            "lat": round(float(lat), 5),
+            "lng": round(float(lng), 5),
+        })
+
+    return records
+
+
 def bump_version(current_version: str) -> str:
     today = datetime.datetime.now(datetime.timezone.utc).strftime("%Y.%m.%d")
     if current_version == today:
@@ -348,7 +427,7 @@ def bump_version(current_version: str) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="GeoVoice 全台社區與實價登錄 ETL 工具")
-    parser.add_argument("--mode", choices=["remote", "local", "osm"], default="remote")
+    parser.add_argument("--mode", choices=["remote", "local", "osm", "osm-pois"], default="remote")
     parser.add_argument("--input", help="local 模式輸入的 .zip 或 .csv 路徑")
     parser.add_argument("--city", default="tainan", help="osm 模式縣市代碼（taipei,newtaipei,taoyuan,hsinchu,taichung,chiayi,tainan,kaohsiung,all）")
     parser.add_argument("--max-geocode", type=int, default=300, help="單次執行最多新增 Geocoding 筆數（避免超時）")
@@ -367,12 +446,38 @@ def main() -> None:
     )
     geocode_cache: Dict[str, List[float]] = load_json(GEOCODE_CACHE_PATH, {})
 
-    existing_by_key: Dict[str, Dict[str, Any]] = {
-        f"{item['district']}|{item['road']}|{item['name']}": item
-        for item in existing_list
-    }
+    existing_by_key: Dict[str, Dict[str, Any]] = {}
+    for item in existing_list:
+        dedup_key = f"{round(float(item['lat']), 4)}|{round(float(item['lng']), 4)}|{item['name']}"
+        if dedup_key not in existing_by_key:
+            existing_by_key[dedup_key] = item
 
     new_count = 0
+
+    if args.mode == "osm-pois":
+        existing_pois: List[Dict[str, Any]] = load_json(POIS_PATH, [])
+        poi_by_key: Dict[str, Dict[str, Any]] = {
+            f"{p['c']}|{round(p['lat'], 4)}|{round(p['lng'], 4)}|{p['n']}": p
+            for p in existing_pois
+        }
+        city_keys = (
+            list(TAIWAN_CITY_BBOXES.keys())
+            if args.city == "all"
+            else [c.strip().lower() for c in args.city.split(",") if c.strip()]
+        )
+        added_pois = 0
+        for ck in city_keys:
+            for item in fetch_osm_pois_by_city(ck):
+                pkey = f"{item['c']}|{round(item['lat'], 4)}|{round(item['lng'], 4)}|{item['n']}"
+                if pkey not in poi_by_key:
+                    poi_by_key[pkey] = item
+                    added_pois += 1
+        merged_pois = list(poi_by_key.values())
+        POIS_PATH.parent.mkdir(parents=True, exist_ok=True)
+        with POIS_PATH.open("w", encoding="utf-8") as f:
+            json.dump(merged_pois, f, ensure_ascii=False, separators=(",", ":"))
+        print(f"離線 POI ETL 完成：新增 {added_pois} 筆，總計 {len(merged_pois)} 筆（儲存至 {POIS_PATH.name}）。")
+        return
 
     if args.mode == "osm":
         city_keys = (
@@ -383,7 +488,7 @@ def main() -> None:
         for ck in city_keys:
             osm_records = fetch_osm_communities_by_city(ck)
             for item in osm_records:
-                key = f"{item['district']}|{item['road']}|{item['name']}"
+                key = f"{round(float(item['lat']), 4)}|{round(float(item['lng']), 4)}|{item['name']}"
                 if key in existing_by_key:
                     continue
                 existing_by_key[key] = item

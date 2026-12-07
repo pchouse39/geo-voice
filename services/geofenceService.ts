@@ -3,6 +3,7 @@ import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
 import { Platform } from 'react-native';
+import { findOfflinePois } from './localPoiService';
 import { fetchWikiGeoSearch } from './locationService';
 import { SPATIAL_CONFIG } from './spatialConfig';
 
@@ -73,8 +74,8 @@ if (!TaskManager.isTaskDefined(SPATIAL_CONFIG.GEOFENCE_TASK_NAME)) {
 
         await Notifications.scheduleNotificationAsync({
           content: {
-            title: `探索附近：${landmarkTitle}`,
-            body: `您已進入「${landmarkTitle}」150 公尺範圍，點擊立即收聽語音導覽。`,
+            title: `載客熱區提醒：${landmarkTitle}`,
+            body: `已進入「${landmarkTitle}」150m 範圍，點擊立即播報周邊載客情報。`,
             sound: true,
             priority: Notifications.AndroidNotificationPriority.MAX,
             categoryIdentifier: SPATIAL_CONFIG.NOTIFICATION_CATEGORY_ID,
@@ -149,32 +150,62 @@ export async function syncGeofencesForPosition(
       return 0;
     }
 
-    const landmarks = await fetchWikiGeoSearch(
+    // 優先註冊 1.5km 內的軌道站與醫院作為司機熱區圍欄，不足 10 個再以維基百科地標補齊
+    const offlineHotspots = findOfflinePois(
       lat,
       lng,
-      SPATIAL_CONFIG.GEOFENCE_SCAN_RADIUS_M,
-      SPATIAL_CONFIG.GEOFENCE_MAX_LANDMARKS
+      null,
+      false,
+      SPATIAL_CONFIG.GEOFENCE_SCAN_RADIUS_M
+    ).hotspotPois.filter(
+      (p) => p.category === 'transit' || p.category === 'hospital'
     );
 
-    if (landmarks.length === 0) return 0;
-
+    const regions: Location.LocationRegion[] = [];
     const metaMap: LandmarkMetaMap = {};
-    const regions: Location.LocationRegion[] = landmarks.map((lm) => {
-      const identifier = `wiki-${lm.pageid}`;
-      metaMap[identifier] = {
-        title: lm.title,
-        lat: lm.lat,
-        lng: lm.lng,
-      };
-      return {
+    const addedNames = new Set<string>();
+
+    for (const hp of offlineHotspots) {
+      if (regions.length >= SPATIAL_CONFIG.GEOFENCE_MAX_LANDMARKS) break;
+      if (addedNames.has(hp.name)) continue;
+      addedNames.add(hp.name);
+      const identifier = hp.id;
+      metaMap[identifier] = { title: hp.name, lat: hp.lat, lng: hp.lng };
+      regions.push({
         identifier,
-        latitude: lm.lat,
-        longitude: lm.lng,
+        latitude: hp.lat,
+        longitude: hp.lng,
         radius: SPATIAL_CONFIG.GEOFENCE_TRIGGER_RADIUS_M,
         notifyOnEnter: true,
         notifyOnExit: false,
-      };
-    });
+      });
+    }
+
+    if (regions.length < SPATIAL_CONFIG.GEOFENCE_MAX_LANDMARKS) {
+      const landmarks = await fetchWikiGeoSearch(
+        lat,
+        lng,
+        SPATIAL_CONFIG.GEOFENCE_SCAN_RADIUS_M,
+        SPATIAL_CONFIG.GEOFENCE_MAX_LANDMARKS
+      );
+      for (const lm of landmarks) {
+        if (regions.length >= SPATIAL_CONFIG.GEOFENCE_MAX_LANDMARKS) break;
+        if (addedNames.has(lm.title)) continue;
+        addedNames.add(lm.title);
+        const identifier = `wiki-${lm.pageid}`;
+        metaMap[identifier] = { title: lm.title, lat: lm.lat, lng: lm.lng };
+        regions.push({
+          identifier,
+          latitude: lm.lat,
+          longitude: lm.lng,
+          radius: SPATIAL_CONFIG.GEOFENCE_TRIGGER_RADIUS_M,
+          notifyOnEnter: true,
+          notifyOnExit: false,
+        });
+      }
+    }
+
+    if (regions.length === 0) return 0;
 
     await AsyncStorage.setItem(GEOFENCE_LANDMARKS_KEY, JSON.stringify(metaMap));
     await Location.startGeofencingAsync(

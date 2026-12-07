@@ -4,6 +4,7 @@ import bundledVersion from '../assets/data/version.json';
 import {
   calculateAngleDifference,
   calculateBearing,
+  getRelativeDirectionLabel,
   OsmPoi,
 } from './locationService';
 import { haversineDistanceM } from './memoryService';
@@ -41,7 +42,16 @@ export interface MatchedCommunity {
   bearingDeg: number;
   angleDiffDeg: number;
   isInSight: boolean;
+  relativeDirection: string | null;
   source: 'gov_lvr' | 'osm';
+}
+
+export interface CommunityClusterResult {
+  communities: MatchedCommunity[];
+  totalCount: number;
+  highRiseCount: number;
+  maxFloors: number | null;
+  radiusM: number;
 }
 
 let memoryCommunities: CommunityRecord[] =
@@ -167,27 +177,28 @@ export async function syncCommunityDatabase(): Promise<{
 /**
  * 在記憶體中以 Haversine 與視線角（遵循 canUseDirectionalLock）進行 250m 內建案比對，並與 OSM 建築合併。
  */
-export async function findNearbyCommunities(
+function scanCommunitiesInRadius(
   lat: number,
   lng: number,
   headingDeg: number | null,
   canUseDirectionalLock: boolean,
-  osmBuildings: OsmPoi[]
-): Promise<MatchedCommunity[]> {
-  await initCommunityStore();
+  osmBuildings: OsmPoi[],
+  radiusM: number
+): CommunityClusterResult {
   const currentYear = new Date().getFullYear();
+  const degMargin = radiusM > 500 ? 0.009 : radiusM > 300 ? 0.006 : 0.004;
 
   const govMatches: MatchedCommunity[] = [];
   for (const item of memoryCommunities) {
-    // 經緯度矩形預篩（0.004 度約 440m），免除遠距資料之三角函數運算
+    // 經緯度矩形預篩，免除遠距資料之三角函數運算
     if (
-      Math.abs(item.lat - lat) > 0.004 ||
-      Math.abs(item.lng - lng) > 0.004
+      Math.abs(item.lat - lat) > degMargin ||
+      Math.abs(item.lng - lng) > degMargin
     ) {
       continue;
     }
     const distanceM = Math.round(haversineDistanceM(lat, lng, item.lat, item.lng));
-    if (distanceM > SPATIAL_CONFIG.COMMUNITY_LOCK_RADIUS_M) continue;
+    if (distanceM > radiusM) continue;
 
     const bearingDeg = Math.round(calculateBearing(lat, lng, item.lat, item.lng));
     const angleDiffDeg =
@@ -213,6 +224,7 @@ export async function findNearbyCommunities(
       bearingDeg,
       angleDiffDeg,
       isInSight,
+      relativeDirection: getRelativeDirectionLabel(headingDeg, bearingDeg),
       source: 'gov_lvr',
     });
   }
@@ -221,9 +233,7 @@ export async function findNearbyCommunities(
   const govNameSet = new Set(govMatches.map((g) => g.name.trim()));
   const osmMatches: MatchedCommunity[] = osmBuildings
     .filter(
-      (b) =>
-        b.distanceM <= SPATIAL_CONFIG.COMMUNITY_LOCK_RADIUS_M &&
-        !govNameSet.has(b.name.trim())
+      (b) => b.distanceM <= radiusM && !govNameSet.has(b.name.trim())
     )
     .map((b) => ({
       id: b.id,
@@ -237,18 +247,90 @@ export async function findNearbyCommunities(
       bearingDeg: b.bearingDeg,
       angleDiffDeg: b.angleDiffDeg,
       isInSight: b.isInSight,
+      relativeDirection: getRelativeDirectionLabel(headingDeg, b.bearingDeg),
       source: 'osm',
     }));
 
-  const merged = [...govMatches, ...osmMatches];
-
-  // 排序策略（周圍 250m 全向）：
-  // 1. 距離相近（< 35m）時優先採用政府實價登錄資料
-  // 2. 依距離由近到遠排序
-  return merged.sort((a, b) => {
+  const sorted = [...govMatches, ...osmMatches].sort((a, b) => {
     if (a.source !== b.source && Math.abs(a.distanceM - b.distanceM) < 35) {
       return a.source === 'gov_lvr' ? -1 : 1;
     }
     return a.distanceM - b.distanceM;
   });
+
+  // 依社區名稱去重（避免跨縣市邊界重複收錄同一建案）
+  const seenNames = new Set<string>();
+  const merged: MatchedCommunity[] = [];
+  for (const c of sorted) {
+    const key = c.name.trim();
+    if (seenNames.has(key)) continue;
+    seenNames.add(key);
+    merged.push(c);
+  }
+
+  let highRiseCount = 0;
+  let maxFloors: number | null = null;
+  for (const c of merged) {
+    if (c.floors !== null) {
+      if (c.floors >= 12) highRiseCount += 1;
+      if (maxFloors === null || c.floors > maxFloors) {
+        maxFloors = c.floors;
+      }
+    }
+  }
+
+  return {
+    communities: merged,
+    totalCount: merged.length,
+    highRiseCount,
+    maxFloors,
+    radiusM,
+  };
+}
+
+/**
+ * 在記憶體中以 Haversine 進行建案比對並與 OSM 建築合併；若 250m 無資料自動擴展至 450m / 800m。
+ */
+export async function findNearbyCommunities(
+  lat: number,
+  lng: number,
+  headingDeg: number | null,
+  canUseDirectionalLock: boolean,
+  osmBuildings: OsmPoi[],
+  radiusM: number = SPATIAL_CONFIG.COMMUNITY_LOCK_RADIUS_M
+): Promise<CommunityClusterResult> {
+  await initCommunityStore();
+
+  let result = scanCommunitiesInRadius(
+    lat,
+    lng,
+    headingDeg,
+    canUseDirectionalLock,
+    osmBuildings,
+    radiusM
+  );
+
+  if (result.totalCount === 0 && radiusM < SPATIAL_CONFIG.NEARBY_SCAN_RADIUS_M) {
+    result = scanCommunitiesInRadius(
+      lat,
+      lng,
+      headingDeg,
+      canUseDirectionalLock,
+      osmBuildings,
+      SPATIAL_CONFIG.NEARBY_SCAN_RADIUS_M
+    );
+  }
+
+  if (result.totalCount === 0) {
+    result = scanCommunitiesInRadius(
+      lat,
+      lng,
+      headingDeg,
+      canUseDirectionalLock,
+      osmBuildings,
+      800
+    );
+  }
+
+  return result;
 }

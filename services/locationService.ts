@@ -1,4 +1,5 @@
 import * as Location from 'expo-location';
+import { findOfflinePois } from './localPoiService';
 import { SPATIAL_CONFIG } from './spatialConfig';
 import { haversineDistanceM } from './memoryService';
 
@@ -16,6 +17,7 @@ export interface WikiLandmark {
   bearingDeg: number;
   angleDiffDeg: number;
   isInSight: boolean;
+  relativeDirection: string | null;
 }
 
 export interface OsmPoi {
@@ -35,9 +37,12 @@ export interface OsmPoi {
   bearingDeg: number;
   angleDiffDeg: number;
   isInSight: boolean;
+  relativeDirection: string | null;
   levels?: number;
   tags?: Record<string, string>;
 }
+
+export type RoadClass = 'arterial' | 'local' | 'alley';
 
 export interface ReverseGeocodeInfo {
   city: string;
@@ -45,6 +50,8 @@ export interface ReverseGeocodeInfo {
   road: string;
   suburb: string;
   displayName: string;
+  roadClass: RoadClass;
+  roadTypeLabel: string;
 }
 
 export interface SensorSnapshot {
@@ -60,9 +67,18 @@ export interface SensorSnapshot {
   timestamp: number;
 }
 
+export interface WeatherInfo {
+  temperatureC: number | null;
+  precipitationMm: number;
+  isRaining: boolean;
+  summary: string;
+}
+
 export interface SpatialEnvironmentData {
   sensor: SensorSnapshot;
   address: ReverseGeocodeInfo;
+  weather: WeatherInfo | null;
+  commercialCount: number;
   wikiLandmarks: WikiLandmark[];
   hotspotPois: OsmPoi[];
   osmBuildings: OsmPoi[];
@@ -75,6 +91,10 @@ interface RawSpatialCache {
   lng: number;
   timestamp: number;
   address: ReverseGeocodeInfo;
+  weather: WeatherInfo | null;
+  commercialCount: number;
+  overpassOk: boolean;
+  overpassLastAttempt: number;
   rawWiki: Array<{ pageid: number; title: string; lat: number; lng: number }>;
   rawOsm: Array<{
     id: string;
@@ -124,6 +144,18 @@ export function calculateBearing(
 export function calculateAngleDifference(a: number, b: number): number {
   const diff = Math.abs(a - b) % 360;
   return diff > 180 ? 360 - diff : diff;
+}
+
+export function getRelativeDirectionLabel(
+  headingDeg: number | null,
+  bearingDeg: number
+): string | null {
+  if (headingDeg === null) return null;
+  const rel = (bearingDeg - headingDeg + 360) % 360;
+  if (rel <= 45 || rel >= 315) return '車頭前方';
+  if (rel > 45 && rel <= 135) return '右側';
+  if (rel > 135 && rel < 225) return '後方';
+  return '左側';
 }
 
 /**
@@ -188,13 +220,23 @@ function filterSpeedKmh(
     }
   }
 
+  const staleGap =
+    speedState.lastTimestamp !== null &&
+    now - speedState.lastTimestamp > 30000;
+
   if (accuracyValid || speedState.lastTimestamp === null) {
     speedState.lastLat = lat;
     speedState.lastLng = lng;
     speedState.lastTimestamp = now;
   }
 
-  if (candidateSpeedKmh !== null) {
+  // 明確靜止停等（< 5 km/h）或超過 30 秒未採樣時，直接重置 EMA，避免停紅燈時殘留先前高速狀態
+  if (
+    (accuracyValid && rawSpeedKmh !== null && rawSpeedKmh < 5) ||
+    staleGap
+  ) {
+    speedState.emaSpeedKmh = candidateSpeedKmh ?? 0;
+  } else if (candidateSpeedKmh !== null) {
     const alpha = SPATIAL_CONFIG.SPEED_EMA_ALPHA;
     speedState.emaSpeedKmh =
       speedState.emaSpeedKmh === 0
@@ -211,7 +253,7 @@ function filterSpeedKmh(
 async function fetchWithTimeout(
   url: string,
   options: RequestInit = {},
-  timeoutMs = SPATIAL_CONFIG.API_TIMEOUT_MS
+  timeoutMs: number = SPATIAL_CONFIG.API_TIMEOUT_MS
 ): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -246,6 +288,25 @@ async function fetchNominatimAddress(
     addr.city_district || addr.district || addr.town || addr.village || '';
   const road = addr.road || addr.pedestrian || addr.footway || '';
   const suburb = addr.suburb || addr.neighbourhood || addr.quarter || '';
+  const osmType = String(data?.type ?? '').toLowerCase();
+
+  let roadClass: RoadClass = 'local';
+  let roadTypeLabel = '一般道路';
+  if (
+    /[巷弄]/.test(road) ||
+    ['residential', 'living_street', 'service', 'footway', 'pedestrian'].includes(
+      osmType
+    )
+  ) {
+    roadClass = 'alley';
+    roadTypeLabel = '住宅巷弄';
+  } else if (
+    ['motorway', 'trunk', 'primary', 'secondary', 'tertiary'].includes(osmType) ||
+    /[大道]/.test(road)
+  ) {
+    roadClass = 'arterial';
+    roadTypeLabel = '主要幹道';
+  }
 
   return {
     city,
@@ -253,6 +314,8 @@ async function fetchNominatimAddress(
     road,
     suburb,
     displayName: [city, district, road].filter(Boolean).join(' ') || '未知區域',
+    roadClass,
+    roadTypeLabel,
   };
 }
 
@@ -288,48 +351,151 @@ export async function fetchWikiGeoSearch(
   }));
 }
 
+async function fetchOpenMeteoWeather(
+  lat: number,
+  lng: number
+): Promise<WeatherInfo> {
+  const url = `${SPATIAL_CONFIG.OPEN_METEO_URL}?latitude=${lat}&longitude=${lng}&current=temperature_2m,precipitation,rain,weather_code&timezone=Asia%2FTaipei`;
+  const res = await fetchWithTimeout(
+    url,
+    { headers: { Accept: 'application/json' } },
+    SPATIAL_CONFIG.WEATHER_TIMEOUT_MS
+  );
+  if (!res.ok) {
+    throw new Error(`Open-Meteo HTTP ${res.status}`);
+  }
+  const data = await res.json();
+  const current = data?.current ?? {};
+  const temp =
+    typeof current.temperature_2m === 'number'
+      ? Math.round(current.temperature_2m)
+      : null;
+  const precip =
+    typeof current.precipitation === 'number'
+      ? current.precipitation
+      : typeof current.rain === 'number'
+        ? current.rain
+        : 0;
+  const wmoCode =
+    typeof current.weather_code === 'number' ? current.weather_code : 0;
+  const isRaining = precip > 0 || wmoCode >= 51;
+
+  const tempText = temp !== null ? `${temp}°C` : '';
+  const summary = isRaining
+    ? `有雨（${precip > 0 ? `${precip}mm` : '降雨中'}）${tempText ? `，氣溫 ${tempText}` : ''}`
+    : `無降雨${tempText ? `，氣溫 ${tempText}` : ''}`;
+
+  return {
+    temperatureC: temp,
+    precipitationMm: precip,
+    isRaining,
+    summary,
+  };
+}
+
 async function fetchOverpassCompound(
   lat: number,
   lng: number
-): Promise<RawSpatialCache['rawOsm']> {
+): Promise<{ rawOsm: RawSpatialCache['rawOsm']; commercialCount: number }> {
   const rScan = SPATIAL_CONFIG.NEARBY_SCAN_RADIUS_M;
-  const rBuilding = SPATIAL_CONFIG.COMMUNITY_LOCK_RADIUS_M;
 
-  // 單次複合查詢：社區大樓 (250m)、載客熱點（醫院/車站/學校/商場）、司機補給點（公園/加油站/公廁/超商）
+  // 單次複合查詢：社區大樓 (450m 內以便高速/低速共用)、載客熱點（醫院/軌道站點/學校/商場）、補給點與商業密度計數
   const query = `
 [out:json][timeout:10];
 (
-  nwr["building"]["building:levels"](around:${rBuilding},${lat},${lng});
-  nwr["building"="apartments"]["name"](around:${rBuilding},${lat},${lng});
-  nwr["building"="residential"]["name"](around:${rBuilding},${lat},${lng});
-  nwr["amenity"~"^(hospital|clinic|school|university|bus_station|marketplace|fuel|toilets)$"]["name"](around:${rScan},${lat},${lng});
-  nwr["railway"~"^(station|halt)$"]["name"](around:${rScan},${lat},${lng});
+  nwr["building"]["building:levels"](around:${rScan},${lat},${lng});
+  nwr["building"]["name"](around:250,${lat},${lng});
+  nwr["building"="apartments"]["name"](around:${rScan},${lat},${lng});
+  nwr["building"="residential"]["name"](around:${rScan},${lat},${lng});
+  nwr["amenity"~"^(hospital|clinic|school|university|bus_station|marketplace)$"]["name"](around:${rScan},${lat},${lng});
+  nwr["amenity"~"^(fuel|toilets)$"](around:${rScan},${lat},${lng});
+  nwr["amenity"~"^(restaurant|cafe|fast_food)$"](around:${rScan},${lat},${lng});
+  nwr["railway"~"^(station|halt|subway_entrance)$"]["name"](around:${rScan},${lat},${lng});
+  nwr["station"~"^(subway|light_rail)$"]["name"](around:${rScan},${lat},${lng});
   nwr["leisure"="park"]["name"](around:${rScan},${lat},${lng});
-  nwr["shop"~"^(supermarket|mall|department_store|convenience)$"]["name"](around:${rScan},${lat},${lng});
+  nwr["shop"~"^(supermarket|mall|department_store)$"]["name"](around:${rScan},${lat},${lng});
+  nwr["shop"="convenience"](around:${rScan},${lat},${lng});
 );
 out center;
 `.trim();
 
-  const res = await fetchWithTimeout(SPATIAL_CONFIG.OVERPASS_API_URL, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded',
-      Accept: 'application/json',
-    },
-    body: `data=${encodeURIComponent(query)}`,
-  });
-  if (!res.ok) {
-    throw new Error(`Overpass HTTP ${res.status}`);
+  interface OverpassElement {
+    type?: string;
+    id?: number | string;
+    lat?: number;
+    lon?: number;
+    center?: { lat?: number; lon?: number };
+    tags?: Record<string, string>;
   }
-  const data = await res.json();
+
+  let data: { elements?: OverpassElement[] } | null = null;
+  let lastError: Error | null = null;
+
+  for (const endpoint of SPATIAL_CONFIG.OVERPASS_ENDPOINTS) {
+    try {
+      const res = await fetchWithTimeout(
+        endpoint,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            Accept: 'application/json',
+          },
+          body: `data=${encodeURIComponent(query)}`,
+        },
+        7000
+      );
+      if (!res.ok) {
+        lastError = new Error(`Overpass HTTP ${res.status}`);
+        continue;
+      }
+      data = await res.json();
+      break;
+    } catch (err) {
+      lastError = err instanceof Error ? err : new Error(String(err));
+    }
+  }
+
+  if (!data) {
+    throw lastError ?? new Error('Overpass 節點皆無法連線');
+  }
   const elements = Array.isArray(data?.elements) ? data.elements : [];
-  const results: RawSpatialCache['rawOsm'] = [];
+  const rawOsm: RawSpatialCache['rawOsm'] = [];
+  let commercialCount = 0;
 
   for (const el of elements) {
     const elLat = el.lat ?? el.center?.lat;
     const elLng = el.lon ?? el.center?.lon;
     const tags: Record<string, string> = el.tags ?? {};
-    const name = tags.name || tags['name:zh'] || '';
+
+    if (
+      tags.amenity === 'restaurant' ||
+      tags.amenity === 'cafe' ||
+      tags.amenity === 'fast_food'
+    ) {
+      commercialCount += 1;
+      continue;
+    }
+
+    if (
+      tags.shop === 'supermarket' ||
+      tags.shop === 'mall' ||
+      tags.shop === 'department_store' ||
+      tags.shop === 'convenience'
+    ) {
+      commercialCount += 1;
+    }
+
+    const fallbackName =
+      tags.amenity === 'toilets'
+        ? '公廁'
+        : tags.amenity === 'fuel'
+          ? '加油站'
+          : tags.shop === 'convenience'
+            ? '便利商店'
+            : '';
+    const name =
+      tags.name || tags['name:zh'] || tags.brand || fallbackName;
     if (typeof elLat !== 'number' || typeof elLng !== 'number' || !name) {
       continue;
     }
@@ -337,13 +503,8 @@ out center;
     let category: OsmPoi['category'] = 'market';
     let levels: number | undefined;
 
-    if (tags.building) {
-      category = 'building';
-      const parsedLevels = Number(tags['building:levels']);
-      if (Number.isFinite(parsedLevels) && parsedLevels > 0) {
-        levels = parsedLevels;
-      }
-    } else if (tags.railway || tags.amenity === 'bus_station') {
+    // 優先判斷功能標籤（避免帶 building=yes 的超商、醫院、學校被誤歸類為純建築）
+    if (tags.railway || tags.station || tags.amenity === 'bus_station') {
       category = 'transit';
     } else if (tags.amenity === 'hospital' || tags.amenity === 'clinic') {
       category = 'hospital';
@@ -353,11 +514,23 @@ out center;
       category = 'park';
     } else if (tags.amenity === 'school' || tags.amenity === 'university') {
       category = 'school';
-    } else {
+    } else if (
+      tags.shop === 'supermarket' ||
+      tags.shop === 'mall' ||
+      tags.shop === 'department_store' ||
+      tags.shop === 'convenience' ||
+      tags.amenity === 'marketplace'
+    ) {
       category = 'market';
+    } else if (tags.building) {
+      category = 'building';
+      const parsedLevels = Number(tags['building:levels']);
+      if (Number.isFinite(parsedLevels) && parsedLevels > 0) {
+        levels = parsedLevels;
+      }
     }
 
-    results.push({
+    rawOsm.push({
       id: `${el.type}-${el.id}`,
       name,
       category,
@@ -368,7 +541,7 @@ out center;
     });
   }
 
-  return results;
+  return { rawOsm, commercialCount };
 }
 
 function enrichSpatialItems(
@@ -393,8 +566,9 @@ function enrichSpatialItems(
     const isInSight =
       canUseDirectionalLock &&
       angleDiffDeg <= SPATIAL_CONFIG.DIRECTIONAL_HALF_ANGLE_DEG;
+    const relativeDirection = getRelativeDirectionLabel(headingDeg, bearingDeg);
 
-    return { distanceM, bearingDeg, angleDiffDeg, isInSight };
+    return { distanceM, bearingDeg, angleDiffDeg, isInSight, relativeDirection };
   };
 
   const wikiLandmarks: WikiLandmark[] = raw.rawWiki
@@ -429,6 +603,21 @@ function enrichSpatialItems(
     osmBuildings,
     livingFacilities,
   };
+}
+
+function mergePoiLists(primary: OsmPoi[], fallback: OsmPoi[]): OsmPoi[] {
+  const merged = [...primary];
+  for (const fb of fallback) {
+    const duplicate = merged.some(
+      (p) =>
+        p.name === fb.name ||
+        haversineDistanceM(p.lat, p.lng, fb.lat, fb.lng) < 25
+    );
+    if (!duplicate) {
+      merged.push(fb);
+    }
+  }
+  return merged.sort((a, b) => a.distanceM - b.distanceM);
 }
 
 /**
@@ -497,6 +686,22 @@ export async function getSpatialEnvironment(): Promise<SpatialEnvironmentData> {
     haversineDistanceM(lat, lng, spatialCache.lat, spatialCache.lng) <
       SPATIAL_CONFIG.SPATIAL_CACHE_DISTANCE_M
   ) {
+    // 若先前僅 Overpass 失敗但 Nominatim 已快取，隔 60 秒後只單獨補抓 Overpass（不重打 Nominatim）
+    if (
+      !spatialCache.overpassOk &&
+      now - spatialCache.overpassLastAttempt >= 60000
+    ) {
+      spatialCache.overpassLastAttempt = now;
+      try {
+        const retryOsm = await fetchOverpassCompound(lat, lng);
+        spatialCache.rawOsm = retryOsm.rawOsm;
+        spatialCache.commercialCount = retryOsm.commercialCount;
+        spatialCache.overpassOk = true;
+      } catch {
+        // Overpass 仍異常時維持離線 POI 備援
+      }
+    }
+
     const recomputed = enrichSpatialItems(
       lat,
       lng,
@@ -504,20 +709,40 @@ export async function getSpatialEnvironment(): Promise<SpatialEnvironmentData> {
       canUseDirectionalLock,
       spatialCache
     );
+    const offline = findOfflinePois(
+      lat,
+      lng,
+      headingDeg,
+      canUseDirectionalLock
+    );
+    const effectiveCommercialCount = spatialCache.overpassOk
+      ? spatialCache.commercialCount
+      : offline.livingFacilities.filter((f) => f.category === 'market').length;
+
     return {
       sensor,
       address: spatialCache.address,
-      ...recomputed,
+      weather: spatialCache.weather,
+      commercialCount: effectiveCommercialCount,
+      wikiLandmarks: recomputed.wikiLandmarks,
+      osmBuildings: recomputed.osmBuildings,
+      hotspotPois: mergePoiLists(recomputed.hotspotPois, offline.hotspotPois),
+      livingFacilities: mergePoiLists(
+        recomputed.livingFacilities,
+        offline.livingFacilities
+      ),
       cacheHit: true,
     };
   }
 
-  // 未命中快取，使用 Promise.allSettled 平行呼叫三大免費 API
-  const [nominatimRes, wikiRes, overpassRes] = await Promise.allSettled([
-    fetchNominatimAddress(lat, lng),
-    fetchWikiGeoSearch(lat, lng, SPATIAL_CONFIG.NEARBY_SCAN_RADIUS_M, 10),
-    fetchOverpassCompound(lat, lng),
-  ]);
+  // 未命中快取，使用 Promise.allSettled 平行呼叫免費圖資與即時天氣 API
+  const [nominatimRes, wikiRes, overpassRes, weatherRes] =
+    await Promise.allSettled([
+      fetchNominatimAddress(lat, lng),
+      fetchWikiGeoSearch(lat, lng, SPATIAL_CONFIG.NEARBY_SCAN_RADIUS_M, 10),
+      fetchOverpassCompound(lat, lng),
+      fetchOpenMeteoWeather(lat, lng),
+    ]);
 
   const address: ReverseGeocodeInfo =
     nominatimRes.status === 'fulfilled'
@@ -528,25 +753,31 @@ export async function getSpatialEnvironment(): Promise<SpatialEnvironmentData> {
           road: '',
           suburb: '',
           displayName: '定位區域',
+          roadClass: 'local' as const,
+          roadTypeLabel: '一般道路',
         };
 
+  const overpassOk = overpassRes.status === 'fulfilled';
   const rawWiki = wikiRes.status === 'fulfilled' ? wikiRes.value : [];
-  const rawOsm = overpassRes.status === 'fulfilled' ? overpassRes.value : [];
+  const rawOsm = overpassOk ? overpassRes.value.rawOsm : [];
+  const commercialCount = overpassOk ? overpassRes.value.commercialCount : 0;
+  const weather = weatherRes.status === 'fulfilled' ? weatherRes.value : null;
 
   const nextCache: RawSpatialCache = {
     lat,
     lng,
     timestamp: now,
     address,
+    weather,
+    commercialCount,
+    overpassOk,
+    overpassLastAttempt: now,
     rawWiki,
     rawOsm,
   };
 
-  // 僅在地址與 Overpass 圖資皆成功取得時才寫入快取，避免網路異常時鎖死空白結果 5 分鐘
-  if (
-    nominatimRes.status === 'fulfilled' &&
-    overpassRes.status === 'fulfilled'
-  ) {
+  // 只要 Nominatim 地址成功即寫入快取（避免 Overpass 異常時原地重試反覆觸發 Nominatim 限流）
+  if (nominatimRes.status === 'fulfilled') {
     spatialCache = nextCache;
   }
 
@@ -557,11 +788,26 @@ export async function getSpatialEnvironment(): Promise<SpatialEnvironmentData> {
     canUseDirectionalLock,
     nextCache
   );
+  const offline = findOfflinePois(lat, lng, headingDeg, canUseDirectionalLock);
+  const hotspotPois = mergePoiLists(enriched.hotspotPois, offline.hotspotPois);
+  const livingFacilities = mergePoiLists(
+    enriched.livingFacilities,
+    offline.livingFacilities
+  );
+  const effectiveCommercialCount =
+    overpassRes.status === 'fulfilled'
+      ? commercialCount
+      : offline.livingFacilities.filter((f) => f.category === 'market').length;
 
   return {
     sensor,
     address,
-    ...enriched,
+    weather,
+    commercialCount: effectiveCommercialCount,
+    wikiLandmarks: enriched.wikiLandmarks,
+    osmBuildings: enriched.osmBuildings,
+    hotspotPois,
+    livingFacilities,
     cacheHit: false,
   };
 }

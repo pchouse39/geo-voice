@@ -5,6 +5,7 @@ import * as Location from 'expo-location';
 import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Animated,
   Easing,
   Platform,
@@ -18,6 +19,18 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import { BulletTranscript } from './components/BulletTranscript';
+import { DecisionBanner } from './components/DecisionBanner';
+import {
+  DARK_THEME,
+  FONT_STEPS,
+  FontScaleLevel,
+  LIGHT_THEME,
+  ThemePreference,
+  ThemeTokens,
+  VoiceStyle,
+} from './components/theme';
+import { DriverDecision } from './services/driverDecisionService';
 import { generateNarrationScript } from './services/geminiService';
 import {
   checkInitialNotificationTrigger,
@@ -36,113 +49,33 @@ import {
   getSpatialEnvironment,
   SpatialEnvironmentData,
 } from './services/locationService';
-import {
-  clearAllMemory,
-  getMemoryContext,
-  saveNarrationRecord,
-} from './services/memoryService';
-import {
-  ExploreMode,
-  SPATIAL_CONFIG,
-  StoryLayer,
-} from './services/spatialConfig';
+import { SPATIAL_CONFIG } from './services/spatialConfig';
 import { speakNarration, stopNarration } from './services/speechService';
 
 type WalkieState = 'idle' | 'locating' | 'speaking';
-type ThemePreference = 'auto' | 'light' | 'dark';
-type FontScaleLevel = 1.0 | 1.2 | 1.4;
 
 const THEME_PREF_KEY = '@geovoice/theme_pref_v1';
 const FONT_SCALE_KEY = '@geovoice/font_scale_v1';
-const FONT_STEPS: FontScaleLevel[] = [1.0, 1.2, 1.4];
+const VOICE_STYLE_KEY = '@geovoice/voice_style_v1';
 
 const TOP_SAFE_PADDING =
   Platform.OS === 'android' ? (RNStatusBar.currentHeight ?? 24) + 14 : 14;
 
-interface ThemeTokens {
-  isDark: boolean;
-  bg: string;
-  cardBg: string;
-  trackBg: string;
-  pillBg: string;
-  border: string;
-  divider: string;
-  textPrimary: string;
-  textSecondary: string;
-  transcriptText: string;
-  accent: string;
-  badgeBg: string;
-  badgeText: string;
-  idleRing: string;
-  locatingBg: string;
-  locatingBorder: string;
-  locatingRing: string;
-  speakingBg: string;
-  speakingBorder: string;
-  speakingRing: string;
-}
-
-const DARK_THEME: ThemeTokens = {
-  isDark: true,
-  bg: '#000000',
-  cardBg: '#1C1C1E',
-  trackBg: '#1C1C1E',
-  pillBg: '#2C2C2E',
-  border: 'rgba(255, 255, 255, 0.08)',
-  divider: 'rgba(255, 255, 255, 0.1)',
-  textPrimary: '#FFFFFF',
-  textSecondary: '#8E8E93',
-  transcriptText: '#E5E5EA',
-  accent: '#0A84FF',
-  badgeBg: 'rgba(10, 132, 255, 0.16)',
-  badgeText: '#64D2FF',
-  idleRing: 'rgba(10, 132, 255, 0.45)',
-  locatingBg: '#241B0D',
-  locatingBorder: '#FF9F0A',
-  locatingRing: 'rgba(255, 159, 10, 0.55)',
-  speakingBg: '#0D2416',
-  speakingBorder: '#30D158',
-  speakingRing: 'rgba(48, 209, 88, 0.55)',
-};
-
-const LIGHT_THEME: ThemeTokens = {
-  isDark: false,
-  bg: '#F2F2F7',
-  cardBg: '#FFFFFF',
-  trackBg: '#E5E5EA',
-  pillBg: '#E5E5EA',
-  border: 'rgba(0, 0, 0, 0.08)',
-  divider: 'rgba(0, 0, 0, 0.1)',
-  textPrimary: '#000000',
-  textSecondary: '#48484A',
-  transcriptText: '#1C1C1E',
-  accent: '#007AFF',
-  badgeBg: 'rgba(0, 122, 255, 0.12)',
-  badgeText: '#0051A8',
-  idleRing: 'rgba(0, 122, 255, 0.35)',
-  locatingBg: '#FFF4E5',
-  locatingBorder: '#FF9500',
-  locatingRing: 'rgba(255, 149, 0, 0.45)',
-  speakingBg: '#E8F8EE',
-  speakingBorder: '#34C759',
-  speakingRing: 'rgba(52, 199, 89, 0.45)',
-};
-
 export default function App() {
-  const { width, height } = useWindowDimensions();
+  const { width } = useWindowDimensions();
+  const { height } = useWindowDimensions();
   const systemScheme = useColorScheme();
   const isLandscape = width > height && width >= 560;
 
-  const buttonSize = isLandscape
-    ? Math.min(Math.round(height * 0.42), Math.round(width * 0.24), 156)
-    : Math.min(Math.round(width * 0.42), Math.round(height * 0.23), 172);
-
   const [walkieState, setWalkieState] = useState<WalkieState>('idle');
-  const [areaName, setAreaName] = useState<string>('尚未定位');
-  const [sensorStatus, setSensorStatus] = useState<string>('待機中');
-  const [storyLayer, setStoryLayer] = useState<StoryLayer>(1);
+  const [areaName, setAreaName] = useState<string>('準備探索');
+  const [telemetryChips, setTelemetryChips] = useState<string[]>(['待機中']);
   const [transcript, setTranscript] = useState<string>(
-    '按下中央按鈕，即時取得周圍載客熱點、時段客群與社區情報。'
+    [
+      '• 載客熱點：自動掃描 450m 軌道站、醫院、學校與高活絡商圈',
+      '• 社區聚落：離線比對全台社區樓層與車頭相對方位',
+      '• 時段天氣：結合即時降雨、國定假日與尖離峰客群預判',
+    ].join('\n')
   );
   const [dbVersion, setDbVersion] = useState<CommunityVersionInfo>(
     getCommunityVersionInfo()
@@ -150,6 +83,8 @@ export default function App() {
   const [isSyncingDb, setIsSyncingDb] = useState<boolean>(false);
   const [themePref, setThemePref] = useState<ThemePreference>('auto');
   const [fontScale, setFontScale] = useState<FontScaleLevel>(1.0);
+  const [voiceStyle, setVoiceStyle] = useState<VoiceStyle>('brief');
+  const [decision, setDecision] = useState<DriverDecision | null>(null);
 
   const theme = useMemo<ThemeTokens>(() => {
     const resolvedDark =
@@ -159,19 +94,24 @@ export default function App() {
   }, [themePref, systemScheme]);
 
   const walkieStateRef = useRef<WalkieState>(walkieState);
+  const voiceStyleRef = useRef<VoiceStyle>(voiceStyle);
   const pulseAnim = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
     walkieStateRef.current = walkieState;
   }, [walkieState]);
 
-  // 載入使用者的日夜風格與字體縮放偏好
+  useEffect(() => {
+    voiceStyleRef.current = voiceStyle;
+  }, [voiceStyle]);
+
   useEffect(() => {
     Promise.all([
       AsyncStorage.getItem(THEME_PREF_KEY),
       AsyncStorage.getItem(FONT_SCALE_KEY),
+      AsyncStorage.getItem(VOICE_STYLE_KEY),
     ])
-      .then(([savedTheme, savedScale]) => {
+      .then(([savedTheme, savedScale, savedVoice]) => {
         if (
           savedTheme === 'auto' ||
           savedTheme === 'light' ||
@@ -187,20 +127,21 @@ export default function App() {
         ) {
           setFontScale(parsedScale);
         }
+        if (savedVoice === 'brief' || savedVoice === 'full') {
+          setVoiceStyle(savedVoice);
+        }
       })
       .catch(() => {});
   }, []);
 
-  // 呼吸燈動畫
   useEffect(() => {
     const duration =
       walkieState === 'locating'
-        ? 750
+        ? 700
         : walkieState === 'speaking'
-          ? 1000
+          ? 950
           : 2200;
-    const minScale = walkieState === 'idle' ? 0.97 : 0.94;
-    const maxScale = walkieState === 'idle' ? 1.03 : 1.06;
+    const maxScale = walkieState === 'idle' ? 1.0 : 1.015;
 
     const loop = Animated.loop(
       Animated.sequence([
@@ -211,7 +152,7 @@ export default function App() {
           useNativeDriver: true,
         }),
         Animated.timing(pulseAnim, {
-          toValue: minScale,
+          toValue: 1,
           duration,
           easing: Easing.inOut(Easing.ease),
           useNativeDriver: true,
@@ -222,18 +163,31 @@ export default function App() {
     return () => loop.stop();
   }, [pulseAnim, walkieState]);
 
-  const formatSensorSummary = (env: SpatialEnvironmentData): string => {
+  const buildTelemetryChips = (env: SpatialEnvironmentData): string[] => {
     const acc =
-      env.sensor.accuracyM !== null
-        ? `精度 ±${env.sensor.accuracyM}m`
-        : '精度未知';
+      env.sensor.accuracyM !== null ? `±${env.sensor.accuracyM}m` : '精度未知';
     const heading =
       env.sensor.headingDeg !== null
-        ? `方位 ${env.sensor.headingDeg}°（周圍 250m）`
-        : '周圍 250m（無羅盤）';
+        ? `方位 ${env.sensor.headingDeg}°`
+        : '無羅盤';
     const speed = `${env.sensor.filteredSpeedKmh} km/h`;
-    const cache = env.cacheHit ? '快取命中' : '即時圖資';
-    return `${acc} ｜ ${heading} ｜ ${speed} ｜ ${cache}`;
+    const chips = [acc, heading, speed];
+    if (env.weather) {
+      const temp =
+        env.weather.temperatureC !== null ? `${env.weather.temperatureC}°C` : '';
+      chips.push(
+        env.weather.isRaining
+          ? `${temp ? `${temp} ` : ''}有雨`
+          : temp || '晴陰'
+      );
+    }
+    const d = new Date(env.sensor.timestamp);
+    const updatedAt = `${String(d.getHours()).padStart(2, '0')}:${String(
+      d.getMinutes()
+    ).padStart(2, '0')} 更新`;
+    chips.push(env.cacheHit ? '快取' : '即時');
+    chips.push(updatedAt);
+    return chips;
   };
 
   const startNarrationFlow = useCallback(async (forceStart = false) => {
@@ -258,7 +212,7 @@ export default function App() {
     try {
       const fgPerm = await Location.requestForegroundPermissionsAsync();
       if (fgPerm.status !== 'granted') {
-        setSensorStatus('定位權限未授權');
+        setTelemetryChips(['定位未授權']);
         setTranscript('請至系統設定開啟定位權限，才能探索周邊情報。');
         setWalkieState('idle');
         return;
@@ -266,44 +220,39 @@ export default function App() {
 
       const env = await getSpatialEnvironment();
       setAreaName(env.address.displayName || '定位區域');
-      setSensorStatus(formatSensorSummary(env));
+      setTelemetryChips(buildTelemetryChips(env));
 
       syncGeofencesForPosition(env.sensor.lat, env.sensor.lng).catch(() => {});
 
-      const activeMode: ExploreMode = 'unified';
-      const [communities, memory] = await Promise.all([
-        findNearbyCommunities(
-          env.sensor.lat,
-          env.sensor.lng,
-          env.sensor.headingDeg,
-          env.sensor.canUseDirectionalLock,
-          env.osmBuildings
-        ),
-        getMemoryContext(env.sensor.lat, env.sensor.lng, activeMode),
-      ]);
+      const communityRadius = env.sensor.isHighSpeed
+        ? SPATIAL_CONFIG.HIGH_SPEED_COMMUNITY_RADIUS_M
+        : SPATIAL_CONFIG.COMMUNITY_LOCK_RADIUS_M;
 
-      setStoryLayer(memory.storyLayer);
-
-      const narration = await generateNarrationScript(
-        activeMode,
-        env,
-        communities,
-        memory
+      const communityCluster = await findNearbyCommunities(
+        env.sensor.lat,
+        env.sensor.lng,
+        env.sensor.headingDeg,
+        env.sensor.canUseDirectionalLock,
+        env.osmBuildings,
+        communityRadius
       );
 
+      const narration = await generateNarrationScript(
+        'unified',
+        env,
+        communityCluster
+      );
+
+      setDecision(narration.decision);
       setTranscript(narration.script);
-      await saveNarrationRecord({
-        lat: env.sensor.lat,
-        lng: env.sensor.lng,
-        mode: activeMode,
-        storyLayer: memory.storyLayer,
-        district: env.address.district || env.address.displayName,
-        landmarks: narration.referencedLandmarks,
-        script: narration.script,
-      });
+
+      const spokenOutput =
+        voiceStyleRef.current === 'brief'
+          ? narration.voiceScript
+          : narration.script;
 
       setWalkieState('speaking');
-      await speakNarration(narration.script, {
+      await speakNarration(spokenOutput, {
         onDone: () => setWalkieState('idle'),
         onStopped: () => setWalkieState('idle'),
         onError: () => setWalkieState('idle'),
@@ -316,7 +265,6 @@ export default function App() {
     }
   }, []);
 
-  // 初始化權限、社群資料庫熱更新、Deep Link 與地理圍欄通知監聽
   useEffect(() => {
     let mounted = true;
 
@@ -371,17 +319,6 @@ export default function App() {
     };
   }, [startNarrationFlow]);
 
-  const handleResetMemory = async () => {
-    await clearAllMemory();
-    setStoryLayer(1);
-    setTranscript('已重置 24 小時內的情報記憶，下次將從第 1 層情報開始。');
-    try {
-      await Haptics.selectionAsync();
-    } catch {
-      // ignore
-    }
-  };
-
   const handleManualDbSync = async () => {
     if (isSyncingDb) return;
     setIsSyncingDb(true);
@@ -402,6 +339,12 @@ export default function App() {
     await AsyncStorage.setItem(THEME_PREF_KEY, next).catch(() => {});
   };
 
+  const handleToggleVoiceStyle = async () => {
+    const next: VoiceStyle = voiceStyle === 'brief' ? 'full' : 'brief';
+    setVoiceStyle(next);
+    await AsyncStorage.setItem(VOICE_STYLE_KEY, next).catch(() => {});
+  };
+
   const handleStepFont = async (delta: -1 | 1) => {
     const idx = FONT_STEPS.indexOf(fontScale);
     const nextIdx = Math.max(0, Math.min(FONT_STEPS.length - 1, idx + delta));
@@ -414,122 +357,197 @@ export default function App() {
 
   const themeLabel =
     themePref === 'auto' ? '自動' : themePref === 'light' ? '日間' : '夜間';
+  const voiceLabel = voiceStyle === 'brief' ? '快報' : '詳報';
 
   const buttonLabel =
     walkieState === 'idle'
       ? '探索情報'
       : walkieState === 'locating'
-        ? '掃描周圍...'
-        : '播報中\n（點擊停止）';
+        ? '掃描周圍中...'
+        : '播報中（點擊停止）';
+
+  const buttonSubLabel =
+    walkieState === 'idle'
+      ? '點擊即時播報周圍熱點與時段客群'
+      : walkieState === 'locating'
+        ? '正在融合 GPS、社區與商圈資料'
+        : '點擊此處可立即停止語音';
+
+  const statusDotColor =
+    walkieState === 'speaking'
+      ? theme.speakingBorder
+      : walkieState === 'locating'
+        ? theme.locatingBorder
+        : theme.accent;
 
   const horizontalPadding = width >= 700 ? 32 : 20;
+  const isMinFont = fontScale <= FONT_STEPS[0];
+  const isMaxFont = fontScale >= FONT_STEPS[FONT_STEPS.length - 1];
 
   const renderDisplayToolbar = () => (
     <View style={styles.toolbarRow}>
-      <Pressable
-        style={[
-          styles.toolbarPill,
-          { backgroundColor: theme.pillBg, borderColor: theme.border },
-        ]}
-        onPress={handleCycleTheme}
-      >
-        <Text style={[styles.toolbarText, { color: theme.textPrimary }]}>
-          風格：{themeLabel}
+      <View style={styles.brandCluster}>
+        <View
+          style={[styles.statusDot, { backgroundColor: statusDotColor }]}
+        />
+        <Text style={[styles.brandTitle, { color: theme.textPrimary }]}>
+          GeoVoice
         </Text>
-      </Pressable>
+      </View>
 
-      <View style={styles.fontControls}>
+      <View style={styles.controlsCluster}>
         <Pressable
-          style={[
-            styles.fontStepBtn,
-            { backgroundColor: theme.pillBg, borderColor: theme.border },
+          hitSlop={8}
+          style={({ pressed }) => [
+            styles.toolbarPill,
+            {
+              backgroundColor: theme.pillBg,
+              borderColor: theme.border,
+              opacity: pressed ? 0.75 : 1,
+            },
           ]}
-          onPress={() => handleStepFont(-1)}
+          onPress={handleToggleVoiceStyle}
         >
           <Text style={[styles.toolbarText, { color: theme.textPrimary }]}>
-            A-
+            {voiceLabel}
           </Text>
         </Pressable>
-        <Text style={[styles.fontScaleBadge, { color: theme.textSecondary }]}>
-          {fontScale.toFixed(1)}x
-        </Text>
+
         <Pressable
-          style={[
-            styles.fontStepBtn,
-            { backgroundColor: theme.pillBg, borderColor: theme.border },
+          hitSlop={8}
+          style={({ pressed }) => [
+            styles.toolbarPill,
+            {
+              backgroundColor: theme.pillBg,
+              borderColor: theme.border,
+              opacity: pressed ? 0.75 : 1,
+            },
           ]}
-          onPress={() => handleStepFont(1)}
+          onPress={handleCycleTheme}
         >
           <Text style={[styles.toolbarText, { color: theme.textPrimary }]}>
-            A+
+            {themeLabel}
           </Text>
         </Pressable>
+
+        <View style={styles.fontControls}>
+          <Pressable
+            hitSlop={8}
+            disabled={isMinFont}
+            style={({ pressed }) => [
+              styles.fontStepBtn,
+              {
+                backgroundColor: theme.pillBg,
+                borderColor: theme.border,
+                opacity: isMinFont ? 0.35 : pressed ? 0.7 : 1,
+              },
+            ]}
+            onPress={() => handleStepFont(-1)}
+          >
+            <Text style={[styles.toolbarText, { color: theme.textPrimary }]}>
+              A-
+            </Text>
+          </Pressable>
+          <Text style={[styles.fontScaleBadge, { color: theme.textSecondary }]}>
+            {fontScale.toFixed(1)}x
+          </Text>
+          <Pressable
+            hitSlop={8}
+            disabled={isMaxFont}
+            style={({ pressed }) => [
+              styles.fontStepBtn,
+              {
+                backgroundColor: theme.pillBg,
+                borderColor: theme.border,
+                opacity: isMaxFont ? 0.35 : pressed ? 0.7 : 1,
+              },
+            ]}
+            onPress={() => handleStepFont(1)}
+          >
+            <Text style={[styles.toolbarText, { color: theme.textPrimary }]}>
+              A+
+            </Text>
+          </Pressable>
+        </View>
       </View>
     </View>
   );
 
-  const renderCenterButton = () => (
-    <View
+  const renderExploreButton = () => (
+    <Animated.View
       style={[
-        styles.centerStage,
-        isLandscape ? styles.centerStageLandscape : styles.centerStagePortrait,
+        styles.exploreBtnWrapper,
+        {
+          transform: [{ scale: pulseAnim }],
+        },
       ]}
     >
-      <Animated.View
-        style={[
-          styles.pulseRing,
+      <Pressable
+        style={({ pressed }) => [
+          styles.mainButton,
           {
-            width: buttonSize + 16,
-            height: buttonSize + 16,
-            borderRadius: (buttonSize + 16) / 2,
-            transform: [{ scale: pulseAnim }],
+            height: isLandscape ? 92 : 76,
+            backgroundColor:
+              walkieState === 'speaking'
+                ? theme.speakingBg
+                : walkieState === 'locating'
+                  ? theme.locatingBg
+                  : theme.accent,
             borderColor:
               walkieState === 'speaking'
-                ? theme.speakingRing
+                ? theme.speakingBorder
                 : walkieState === 'locating'
-                  ? theme.locatingRing
-                  : theme.idleRing,
+                  ? theme.locatingBorder
+                  : theme.accent,
+            shadowColor:
+              walkieState === 'speaking'
+                ? theme.speakingBorder
+                : walkieState === 'locating'
+                  ? theme.locatingBorder
+                  : theme.accent,
+            opacity: pressed ? 0.9 : 1,
+            transform: [{ scale: pressed ? 0.985 : 1 }],
           },
         ]}
+        onPress={() => startNarrationFlow(false)}
       >
-        <Pressable
-          style={[
-            styles.mainButton,
-            {
-              width: buttonSize,
-              height: buttonSize,
-              borderRadius: buttonSize / 2,
-              backgroundColor:
-                walkieState === 'speaking'
-                  ? theme.speakingBg
-                  : walkieState === 'locating'
-                    ? theme.locatingBg
-                    : theme.cardBg,
-              borderColor:
-                walkieState === 'speaking'
-                  ? theme.speakingBorder
-                  : walkieState === 'locating'
-                    ? theme.locatingBorder
-                    : theme.accent,
-            },
-          ]}
-          onPress={() => startNarrationFlow(false)}
-        >
+        <View style={styles.mainButtonTitleRow}>
+          {walkieState === 'locating' && (
+            <ActivityIndicator
+              size="small"
+              color={theme.locatingBorder}
+              style={styles.loadingSpinner}
+            />
+          )}
           <Text
             style={[
               styles.mainButtonText,
               {
-                color: theme.textPrimary,
-                fontSize: Math.round(17 * Math.min(fontScale, 1.2)),
-                lineHeight: Math.round(24 * Math.min(fontScale, 1.2)),
+                color: walkieState === 'idle' ? '#FFFFFF' : theme.textPrimary,
+                fontSize: Math.round(19 * Math.min(fontScale, 1.2)),
               },
             ]}
           >
             {buttonLabel}
           </Text>
-        </Pressable>
-      </Animated.View>
-    </View>
+        </View>
+        <Text
+          style={[
+            styles.mainButtonSubText,
+            {
+              color:
+                walkieState === 'idle'
+                  ? 'rgba(255, 255, 255, 0.82)'
+                  : theme.textSecondary,
+              fontSize: Math.round(12 * Math.min(fontScale, 1.15)),
+            },
+          ]}
+          numberOfLines={1}
+        >
+          {buttonSubLabel}
+        </Text>
+      </Pressable>
+    </Animated.View>
   );
 
   const renderInfoCard = () => (
@@ -544,82 +562,67 @@ export default function App() {
           styles.areaTitle,
           {
             color: theme.textPrimary,
-            fontSize: Math.round(18 * fontScale),
+            fontSize: Math.round(19 * fontScale),
           },
         ]}
         numberOfLines={2}
       >
         {areaName}
       </Text>
-      <Text
-        style={[
-          styles.sensorText,
-          {
-            color: theme.textSecondary,
-            fontSize: Math.round(12 * fontScale),
-            lineHeight: Math.round(18 * fontScale),
-          },
-        ]}
-      >
-        {sensorStatus}
-      </Text>
 
-      <View
-        style={[styles.memoryRow, { borderBottomColor: theme.divider }]}
-      >
-        <View style={[styles.layerBadge, { backgroundColor: theme.badgeBg }]}>
-          <Text
+      <View style={[styles.chipsRow, { borderBottomColor: theme.divider }]}>
+        {telemetryChips.map((chip, idx) => (
+          <View
+            key={`${idx}-${chip}`}
             style={[
-              styles.layerBadgeText,
-              {
-                color: theme.badgeText,
-                fontSize: Math.round(12 * Math.min(fontScale, 1.2)),
-              },
+              styles.telemetryChip,
+              { backgroundColor: theme.pillBg, borderColor: theme.border },
             ]}
           >
-            情報接力第 {storyLayer} 層
-          </Text>
-        </View>
-        <Pressable
-          style={[styles.resetButton, { backgroundColor: theme.pillBg }]}
-          onPress={handleResetMemory}
-        >
-          <Text
-            style={[
-              styles.resetButtonText,
-              {
-                color: theme.textPrimary,
-                fontSize: Math.round(12 * Math.min(fontScale, 1.2)),
-              },
-            ]}
-          >
-            重置記憶
-          </Text>
-        </Pressable>
+            <Text
+              style={[
+                styles.telemetryChipText,
+                {
+                  color: theme.textSecondary,
+                  fontSize: Math.round(11.5 * Math.min(fontScale, 1.2)),
+                },
+              ]}
+            >
+              {chip}
+            </Text>
+          </View>
+        ))}
       </View>
+
+      <DecisionBanner
+        decision={decision}
+        theme={theme}
+        fontScale={fontScale}
+      />
 
       <ScrollView
         style={styles.transcriptBox}
         contentContainerStyle={styles.transcriptContent}
+        showsVerticalScrollIndicator={false}
       >
-        <Text
-          style={[
-            styles.transcriptText,
-            {
-              color: theme.transcriptText,
-              fontSize: Math.round(15.5 * fontScale),
-              lineHeight: Math.round(24 * fontScale),
-            },
-          ]}
-        >
-          {transcript}
-        </Text>
+        <BulletTranscript
+          transcript={transcript}
+          theme={theme}
+          fontScale={fontScale}
+        />
       </ScrollView>
     </View>
   );
 
   const renderFooter = () => (
-    <Pressable style={styles.footerButton} onPress={handleManualDbSync}>
+    <Pressable
+      hitSlop={8}
+      style={({ pressed }) => [
+        styles.footerButton,
+        { opacity: pressed ? 0.65 : 1 },
+      ]}
+      onPress={handleManualDbSync}
+    >
       <Text
         style={[
           styles.footerText,
@@ -629,7 +632,7 @@ export default function App() {
           },
         ]}
       >
-        建案資料庫 v{dbVersion.version}（{dbVersion.count} 筆） ｜{' '}
+        建案資料庫 v{dbVersion.version}（{dbVersion.count} 筆） ·{' '}
         {isSyncingDb ? '檢查更新中...' : '檢查更新'}
       </Text>
     </Pressable>
@@ -651,7 +654,7 @@ export default function App() {
         <View style={styles.landscapeShell}>
           <View style={styles.landscapeLeft}>
             {renderDisplayToolbar()}
-            {renderCenterButton()}
+            {renderExploreButton()}
           </View>
           <View style={styles.landscapeRight}>
             {renderInfoCard()}
@@ -661,7 +664,7 @@ export default function App() {
       ) : (
         <View style={styles.portraitShell}>
           {renderDisplayToolbar()}
-          {renderCenterButton()}
+          {renderExploreButton()}
           {renderInfoCard()}
           {renderFooter()}
         </View>
@@ -685,8 +688,9 @@ const styles = StyleSheet.create({
     gap: 20,
   },
   landscapeLeft: {
-    width: '42%',
-    justifyContent: 'space-between',
+    width: '38%',
+    justifyContent: 'flex-start',
+    gap: 14,
   },
   landscapeRight: {
     flex: 1,
@@ -695,10 +699,30 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 10,
+    marginTop: 4,
+  },
+  brandCluster: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  statusDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  brandTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    letterSpacing: -0.2,
+  },
+  controlsCluster: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   toolbarPill: {
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 9,
     borderWidth: 1,
@@ -710,44 +734,53 @@ const styles = StyleSheet.create({
   fontControls: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
   },
   fontStepBtn: {
-    paddingHorizontal: 10,
+    paddingHorizontal: 9,
     paddingVertical: 6,
     borderRadius: 8,
     borderWidth: 1,
   },
   fontScaleBadge: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '600',
-    minWidth: 32,
+    minWidth: 30,
     textAlign: 'center',
   },
-  centerStage: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  centerStagePortrait: {
-    marginVertical: 18,
-  },
-  centerStageLandscape: {
-    flex: 1,
-  },
-  pulseRing: {
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
+  exploreBtnWrapper: {
+    width: '100%',
+    marginTop: 14,
+    marginBottom: 14,
   },
   mainButton: {
+    width: '100%',
+    borderRadius: 18,
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 14,
+    paddingHorizontal: 18,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.22,
+    shadowRadius: 12,
+    elevation: 4,
+  },
+  mainButtonTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  loadingSpinner: {
+    marginRight: 8,
   },
   mainButtonText: {
-    fontWeight: '600',
+    fontWeight: '700',
     letterSpacing: 0.4,
+    textAlign: 'center',
+  },
+  mainButtonSubText: {
+    marginTop: 3,
+    fontWeight: '500',
     textAlign: 'center',
   },
   infoPanel: {
@@ -758,34 +791,25 @@ const styles = StyleSheet.create({
   },
   areaTitle: {
     fontWeight: '700',
-    marginBottom: 4,
+    marginBottom: 10,
+    letterSpacing: -0.2,
   },
-  sensorText: {
-    marginBottom: 12,
-  },
-  memoryRow: {
+  chipsRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-    paddingBottom: 10,
+    flexWrap: 'wrap',
+    gap: 6,
+    marginBottom: 14,
+    paddingBottom: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  layerBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
+  telemetryChip: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 7,
+    borderWidth: StyleSheet.hairlineWidth,
   },
-  layerBadgeText: {
+  telemetryChipText: {
     fontWeight: '600',
-  },
-  resetButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 8,
-  },
-  resetButtonText: {
-    fontWeight: '500',
   },
   transcriptBox: {
     flex: 1,
@@ -793,7 +817,6 @@ const styles = StyleSheet.create({
   transcriptContent: {
     paddingBottom: 10,
   },
-  transcriptText: {},
   footerButton: {
     marginTop: 10,
     alignItems: 'center',

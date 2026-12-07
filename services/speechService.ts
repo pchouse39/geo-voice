@@ -55,7 +55,14 @@ export async function speakNarration(
   await configureSpeechAudioMode();
   await stopNarration();
 
-  Speech.speak(text, {
+  // 將條列符號、冒號與換行轉為自然語音停頓，避免 TTS 唸出符號或語氣斷裂
+  const spokenText = text
+    .replace(/^[•\-*]\s*/gm, '')
+    .replace(/[：:]/g, '，')
+    .replace(/\r?\n+/g, '。')
+    .trim();
+
+  Speech.speak(spokenText, {
     language: 'zh-TW',
     pitch: 1.0,
     rate: 1.02,

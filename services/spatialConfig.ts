@@ -12,6 +12,7 @@ export const SPATIAL_CONFIG = {
 
   // 視線鎖定與周邊掃描半徑
   COMMUNITY_LOCK_RADIUS_M: 250,
+  HIGH_SPEED_COMMUNITY_RADIUS_M: 450,
   NEARBY_SCAN_RADIUS_M: 450,
   DIRECTIONAL_HALF_ANGLE_DEG: 40, // ±40° 視線扇形
   GPS_ACCURACY_THRESHOLD_M: 25, // 誤差 > 25m 自動降級關閉視線過濾
@@ -37,7 +38,13 @@ export const SPATIAL_CONFIG = {
   NOMINATIM_USER_AGENT: 'GeoVoice/2.0 (contact@geovoice.app)',
   WIKI_GEOSEARCH_URL: 'https://zh.wikipedia.org/w/api.php',
   OVERPASS_API_URL: 'https://overpass-api.de/api/interpreter',
+  OVERPASS_ENDPOINTS: [
+    'https://overpass-api.de/api/interpreter',
+    'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+  ] as readonly string[],
+  OPEN_METEO_URL: 'https://api.open-meteo.com/v1/forecast',
   API_TIMEOUT_MS: 8000,
+  WEATHER_TIMEOUT_MS: 3000,
 
   // Gemini AI 模型設定
   GEMINI_MODEL: 'gemini-3.5-flash-lite',
