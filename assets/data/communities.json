@@ -123888,5 +123888,1605 @@
     "lng": 121.737197,
     "floors": null,
     "builtYear": null
+  },
+  {
+    "id": "lvr-e63dd95c4bfd",
+    "name": "睿泰曜",
+    "district": "松山區",
+    "road": "臺北市松山區南京東路五段",
+    "lat": 25.051387,
+    "lng": 121.562368,
+    "floors": 21,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-2ea43cea0ffd",
+    "name": "元利四季莊園",
+    "district": "文山區",
+    "road": "臺北市文山區木柵路一段",
+    "lat": 24.988077,
+    "lng": 121.554505,
+    "floors": 34,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-304133a44b29",
+    "name": "寶亞得玥",
+    "district": "文山區",
+    "road": "臺北市文山區萬盛街",
+    "lat": 25.005577,
+    "lng": 121.542437,
+    "floors": 7,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-8b739e8cb4b5",
+    "name": "柏金",
+    "district": "中正區",
+    "road": "臺北市中正區信義路二段",
+    "lat": 25.033718,
+    "lng": 121.531267,
+    "floors": 24,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-a02e453ccf0e",
+    "name": "東方大境",
+    "district": "南港區",
+    "road": "臺北市南港區西新里松河街",
+    "lat": 25.055853,
+    "lng": 121.5898,
+    "floors": 24,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-15afe44aafe1",
+    "name": "慶城匯",
+    "district": "松山區",
+    "road": "臺北市松山區中正里慶城街",
+    "lat": 25.053681,
+    "lng": 121.545513,
+    "floors": 17,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-916f7b1d7830",
+    "name": "衡昀",
+    "district": "大安區",
+    "road": "臺北市大安區光武里復興南路一段135巷",
+    "lat": 25.042604,
+    "lng": 121.545042,
+    "floors": 14,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-f5e0543dda11",
+    "name": "昇陽醴居",
+    "district": "士林區",
+    "road": "臺北市士林區德行東路",
+    "lat": 25.110368,
+    "lng": 121.5379,
+    "floors": 21,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-cabebc5b5d40",
+    "name": "富藝居",
+    "district": "大安區",
+    "road": "臺北市大安區信義路四段30巷",
+    "lat": 25.032088,
+    "lng": 121.544615,
+    "floors": 21,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-19fbef73b897",
+    "name": "璞園樸洲美",
+    "district": "北投區",
+    "road": "臺北市北投區洲美里福善路",
+    "lat": 25.099442,
+    "lng": 121.509781,
+    "floors": 22,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-0905191b1e2a",
+    "name": "三輝序慕",
+    "district": "萬華區",
+    "road": "臺北市萬華區和平西路三段",
+    "lat": 25.034435,
+    "lng": 121.504047,
+    "floors": 18,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-d1c1827232fb",
+    "name": "ASTER ONE",
+    "district": "萬華區",
+    "road": "臺北市萬華區中華路一段",
+    "lat": 25.047495,
+    "lng": 121.509625,
+    "floors": 15,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-c499ebb3a46f",
+    "name": "遠雄明玥",
+    "district": "北投區",
+    "road": "臺北市北投區福真路、承美路口",
+    "lat": 25.132419,
+    "lng": 121.501379,
+    "floors": 27,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-c25c9599e8ab",
+    "name": "博愛賦御",
+    "district": "中正區",
+    "road": "臺北市中正區博愛路",
+    "lat": 25.042962,
+    "lng": 121.511381,
+    "floors": 15,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-cd2114c7b3cc",
+    "name": "文心天母",
+    "district": "士林區",
+    "road": "臺北市士林區中山北路六段",
+    "lat": 25.110308,
+    "lng": 121.525452,
+    "floors": 25,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-5c9fce7d4586",
+    "name": "仰德至善-B",
+    "district": "士林區",
+    "road": "臺北市士林區臨溪里至善路二段1巷",
+    "lat": 25.09184,
+    "lng": 121.524207,
+    "floors": 7,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-8311408418f8",
+    "name": "碧湖雲景",
+    "district": "內湖區",
+    "road": "臺北市內湖區內湖路一段",
+    "lat": 25.079275,
+    "lng": 121.577027,
+    "floors": 30,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-287f0648b232",
+    "name": "晶綻大直",
+    "district": "內湖區",
+    "road": "臺北市內湖區內湖路一段",
+    "lat": 25.079275,
+    "lng": 121.577027,
+    "floors": 12,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-8b9a246dbb9b",
+    "name": "南港之星",
+    "district": "南港區",
+    "road": "臺北市南港區忠孝東路七段",
+    "lat": 25.052175,
+    "lng": 121.607207,
+    "floors": 37,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-c072710a1b7d",
+    "name": "佳元織川",
+    "district": "北投區",
+    "road": "臺北市北投區洲美里福美路",
+    "lat": 25.100376,
+    "lng": 121.502257,
+    "floors": 14,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-7ac2dbb888f8",
+    "name": "新潤嘉潤MANHATTAN",
+    "district": "中正區",
+    "road": "臺北市中正區懷寧街",
+    "lat": 25.041631,
+    "lng": 121.514039,
+    "floors": 14,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-39fcb85067be",
+    "name": "南港之星",
+    "district": "南港區",
+    "road": "臺北市南港區中南里忠孝東路七段",
+    "lat": 25.052175,
+    "lng": 121.607207,
+    "floors": 37,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-9397bff53842",
+    "name": "天母蒔麗",
+    "district": "北投區",
+    "road": "臺北市北投區行義路55巷",
+    "lat": 25.127422,
+    "lng": 121.527221,
+    "floors": 11,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-7c4b6c38cc24",
+    "name": "季遇",
+    "district": "大同區",
+    "road": "臺北市大同區國慶里重慶北路三段",
+    "lat": 25.067951,
+    "lng": 121.513652,
+    "floors": 12,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-15302ff38aff",
+    "name": "陞家松博",
+    "district": "中山區",
+    "road": "臺北市中山區德惠街",
+    "lat": 25.066689,
+    "lng": 121.524999,
+    "floors": 11,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-ad1d0d386b6b",
+    "name": "佳元瑞吉",
+    "district": "中山區",
+    "road": "臺北市中山區吉林路",
+    "lat": 25.052058,
+    "lng": 121.530091,
+    "floors": 11,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-c0df552cb4df",
+    "name": "台灣川普素晴",
+    "district": "中山區",
+    "road": "臺北市中山區中原里民生東路二段",
+    "lat": 25.058,
+    "lng": 121.528985,
+    "floors": 12,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-1d6bcbd7934d",
+    "name": "國美榕遇",
+    "district": "信義區",
+    "road": "臺北市信義區基隆路一段83巷與基隆路一段37巷交叉口",
+    "lat": 25.033345,
+    "lng": 121.566896,
+    "floors": 23,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-7cb95fde7576",
+    "name": "遠雄泱玥",
+    "district": "北投區",
+    "road": "臺北市北投區福真路",
+    "lat": 25.098136,
+    "lng": 121.50364,
+    "floors": 24,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-ab2667f3ef58",
+    "name": "昇樺知玉",
+    "district": "北投區",
+    "road": "臺北市北投區承德路七段32巷",
+    "lat": 25.111258,
+    "lng": 121.511392,
+    "floors": 14,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-5a42f309522d",
+    "name": "力銘耘山",
+    "district": "北投區",
+    "road": "臺北市北投區承信路",
+    "lat": 25.103255,
+    "lng": 121.512984,
+    "floors": 18,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-259ca7965cd7",
+    "name": "漢皇城?",
+    "district": "中正區",
+    "road": "臺北市中正區武昌街一段",
+    "lat": 25.044232,
+    "lng": 121.508975,
+    "floors": 20,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-dd0f65e84fc9",
+    "name": "士科大院.",
+    "district": "北投區",
+    "road": "臺北市北投區洲美里福善路",
+    "lat": 25.099442,
+    "lng": 121.509781,
+    "floors": 22,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-5195941285b6",
+    "name": "文心月月",
+    "district": "松山區",
+    "road": "臺北市松山區寶清街",
+    "lat": 25.051677,
+    "lng": 121.568262,
+    "floors": 27,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-4929fcb17cd3",
+    "name": "國泰.悠然",
+    "district": "文山區",
+    "road": "臺北市文山區忠順里忠順街二段",
+    "lat": 24.984917,
+    "lng": 121.564266,
+    "floors": 27,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-2dbad03ef334",
+    "name": "長見豐閱",
+    "district": "大同區",
+    "road": "臺北市大同區平陽街",
+    "lat": 25.055121,
+    "lng": 121.516705,
+    "floors": 13,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-972fcbe768be",
+    "name": "齊興_緻",
+    "district": "北投區",
+    "road": "臺北市北投區建民里承德路六段",
+    "lat": 25.108687,
+    "lng": 121.511479,
+    "floors": 20,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-00c0eb4060ba",
+    "name": "丰景",
+    "district": "文山區",
+    "road": "臺北市文山區羅斯福路六段",
+    "lat": 24.997842,
+    "lng": 121.540675,
+    "floors": 13,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-d5df9d85cbce",
+    "name": "聯上智科",
+    "district": "北投區",
+    "road": "臺北市北投區洲美里福國路",
+    "lat": 25.10144,
+    "lng": 121.507024,
+    "floors": 18,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-567887fe7278",
+    "name": "耕心冉冉",
+    "district": "士林區",
+    "road": "臺北市士林區中山北路七段190巷",
+    "lat": 25.129782,
+    "lng": 121.536999,
+    "floors": 6,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-ccb2de16cff6",
+    "name": "聯上和煦",
+    "district": "北投區",
+    "road": "臺北市北投區福善路",
+    "lat": 25.099442,
+    "lng": 121.509781,
+    "floors": 11,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-76af65d6c332",
+    "name": "淞暘潮",
+    "district": "中山區",
+    "road": "臺北市中山區晴光里新生北路三段56巷",
+    "lat": 25.065344,
+    "lng": 121.526587,
+    "floors": 14,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-a47d88c0b673",
+    "name": "春風大院",
+    "district": "中山區",
+    "road": "臺北市中山區龍江路223巷",
+    "lat": 25.056856,
+    "lng": 121.541385,
+    "floors": 18,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-6f0663945777",
+    "name": "中山之心",
+    "district": "中山區",
+    "road": "臺北市中山區中山北路三段",
+    "lat": 25.052239,
+    "lng": 121.538377,
+    "floors": 15,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-515f7eb2cb5f",
+    "name": "賦格對位",
+    "district": "中山區",
+    "road": "臺北市中山區民權東路二段",
+    "lat": 25.062415,
+    "lng": 121.532637,
+    "floors": 14,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-fa288502f406",
+    "name": "聯聚理安大廈",
+    "district": "西屯區",
+    "road": "臺中市西屯區惠民路",
+    "lat": 24.1632,
+    "lng": 120.639687,
+    "floors": 39,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-8571854fc7d0",
+    "name": "雅正永富",
+    "district": "南屯區",
+    "road": "臺中市南屯區大墩十二街",
+    "lat": 24.149902,
+    "lng": 120.645243,
+    "floors": 4,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-846adca08538",
+    "name": "富宇琚山境",
+    "district": "北屯區",
+    "road": "臺中市北屯區松竹路一段",
+    "lat": 24.182367,
+    "lng": 120.710424,
+    "floors": 24,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-f26f804096fa",
+    "name": "磐鈺雲詠",
+    "district": "西屯區",
+    "road": "臺中市西屯區玉門路",
+    "lat": 24.189026,
+    "lng": 120.610504,
+    "floors": 24,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-c37d8f8111f2",
+    "name": "誠居后花園",
+    "district": "后里區",
+    "road": "臺中市后里區舊社路",
+    "lat": 24.293575,
+    "lng": 120.707826,
+    "floors": 8,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-f113bb2ac55c",
+    "name": "富宇蒔光",
+    "district": "清水區",
+    "road": "臺中市清水區民有路190巷",
+    "lat": 24.280705,
+    "lng": 120.56599,
+    "floors": 12,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-d3e1965f6a4f",
+    "name": "築美",
+    "district": "沙鹿區",
+    "road": "臺中市沙鹿區光明街350巷",
+    "lat": 24.248446,
+    "lng": 120.560146,
+    "floors": 4,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-c50d98b53826",
+    "name": "川平蘊川",
+    "district": "梧棲區",
+    "road": "臺中市梧棲區中華路一段",
+    "lat": 24.240172,
+    "lng": 120.550156,
+    "floors": 6,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-9c2743129510",
+    "name": "陸一慕森",
+    "district": "北屯區",
+    "road": "臺中市北屯區北平路四段",
+    "lat": 24.170294,
+    "lng": 120.693824,
+    "floors": 9,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-8307d8a217e7",
+    "name": "后科１時代Ⅵ-光耀后科",
+    "district": "后里區",
+    "road": "臺中市后里區中正路",
+    "lat": 24.304476,
+    "lng": 120.708496,
+    "floors": 9,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-a5bd4f96d840",
+    "name": "勝華匯",
+    "district": "北屯區",
+    "road": "臺中市北屯區南興路",
+    "lat": 24.176449,
+    "lng": 120.703807,
+    "floors": 15,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-b26a4b23a69c",
+    "name": "宣邑鴻運",
+    "district": "沙鹿區",
+    "road": "臺中市沙鹿區晉文路",
+    "lat": 24.220843,
+    "lng": 120.582472,
+    "floors": 4,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-bc6cde95a5f1",
+    "name": "國聚之新",
+    "district": "南區",
+    "road": "臺中市南區福田路",
+    "lat": 24.110233,
+    "lng": 120.657783,
+    "floors": 14,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-9576a2228378",
+    "name": "芮邸",
+    "district": "南屯區",
+    "road": "臺中市南屯區永春東七路",
+    "lat": 24.14906,
+    "lng": 120.633537,
+    "floors": 9,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-d75b8d16ea75",
+    "name": "富宇富美圖",
+    "district": "西屯區",
+    "road": "臺中市西屯區文華路",
+    "lat": 24.17706,
+    "lng": 120.64662,
+    "floors": 14,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-b5f7bc9d706d",
+    "name": "環東尊爵II",
+    "district": "豐原區",
+    "road": "臺中市豐原區圓環東路312巷",
+    "lat": 24.243645,
+    "lng": 120.722618,
+    "floors": 5,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-d66b389f65af",
+    "name": "豐禾大哲",
+    "district": "大雅區",
+    "road": "臺中市大雅區永和路",
+    "lat": 24.22287,
+    "lng": 120.647666,
+    "floors": 12,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-938cdf2a1102",
+    "name": "中陽旭月",
+    "district": "南屯區",
+    "road": "臺中市南屯區永平路",
+    "lat": 24.124505,
+    "lng": 120.644897,
+    "floors": 14,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-33df2161a8c3",
+    "name": "碧根印白",
+    "district": "南屯區",
+    "road": "臺中市南屯區黎明路一段323巷",
+    "lat": 24.119536,
+    "lng": 120.627461,
+    "floors": 15,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-6c93e11093b6",
+    "name": "澄捷現",
+    "district": "西屯區",
+    "road": "臺中市西屯區福安六街11巷",
+    "lat": 24.177655,
+    "lng": 120.617789,
+    "floors": 7,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-53770828fbd9",
+    "name": "富宇漾",
+    "district": "沙鹿區",
+    "road": "臺中市沙鹿區福成路",
+    "lat": 24.223239,
+    "lng": 120.563508,
+    "floors": 7,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-19679c90d85c",
+    "name": "鴻邑瑞錦",
+    "district": "中區",
+    "road": "臺中市中區平等街",
+    "lat": 24.140377,
+    "lng": 120.679493,
+    "floors": 12,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-661cc848a925",
+    "name": "曜 精銳",
+    "district": "南區",
+    "road": "臺中市南區大慶街二段9巷",
+    "lat": 24.114288,
+    "lng": 120.650353,
+    "floors": 23,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-1006f41c7625",
+    "name": "鼎泰上?",
+    "district": "西區",
+    "road": "臺中市西區臺灣大道二段",
+    "lat": 24.156806,
+    "lng": 120.659909,
+    "floors": 29,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-ce010cf042b0",
+    "name": "久樘歐森",
+    "district": "北屯區",
+    "road": "臺中市北屯區永和巷",
+    "lat": 24.177865,
+    "lng": 120.675953,
+    "floors": 15,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-c282407a7b0e",
+    "name": "遠雄夏綠蒂",
+    "district": "西屯區",
+    "road": "臺中市西屯區惠中路一段",
+    "lat": 24.158288,
+    "lng": 120.642284,
+    "floors": 25,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-9214f602f492",
+    "name": "泰御 Sky Island",
+    "district": "西屯區",
+    "road": "臺中市西屯區經貿路",
+    "lat": 24.189524,
+    "lng": 120.658806,
+    "floors": 26,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-1bf8df5fa4d2",
+    "name": "璞翫寓所",
+    "district": "東區",
+    "road": "臺中市東區精武東路",
+    "lat": 24.149099,
+    "lng": 120.70842,
+    "floors": 12,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-9a110b106220",
+    "name": "惠宇上峰",
+    "district": "北區",
+    "road": "臺中市北區文昌東一街",
+    "lat": 24.171118,
+    "lng": 120.677008,
+    "floors": 26,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-b79319862dc0",
+    "name": "謙里",
+    "district": "后里區",
+    "road": "臺中市后里區尾社路",
+    "lat": 24.32985,
+    "lng": 120.724736,
+    "floors": 12,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-9fe712f455e3",
+    "name": "和瑞文華樂章",
+    "district": "西屯區",
+    "road": "臺中市西屯區甘肅路",
+    "lat": 24.169112,
+    "lng": 120.65606,
+    "floors": 15,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-805c92f2aa91",
+    "name": "宜園之青",
+    "district": "大雅區",
+    "road": "臺中市大雅區大林路65巷",
+    "lat": 24.23365,
+    "lng": 120.642002,
+    "floors": 10,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-de8f6861e681",
+    "name": "品臻曦",
+    "district": "北屯區",
+    "road": "臺中市北屯區北屯路",
+    "lat": 24.162547,
+    "lng": 120.692765,
+    "floors": 20,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-e7fa554888d8",
+    "name": "久樘雋陽",
+    "district": "豐原區",
+    "road": "臺中市豐原區成功路",
+    "lat": 24.244811,
+    "lng": 120.709636,
+    "floors": 15,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-9d25ba865cef",
+    "name": "富宇映月",
+    "district": "北屯區",
+    "road": "臺中市北屯區崇德一路",
+    "lat": 24.17661,
+    "lng": 120.688114,
+    "floors": 24,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-79b78a755633",
+    "name": "新竣旭境",
+    "district": "西屯區",
+    "road": "臺中市西屯區成都路",
+    "lat": 24.167338,
+    "lng": 120.662778,
+    "floors": 8,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-0f43ba5a86b5",
+    "name": "勝美.向上",
+    "district": "沙鹿區",
+    "road": "臺中市沙鹿區自立路91巷",
+    "lat": 24.197985,
+    "lng": 120.570236,
+    "floors": 7,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-a25327ec10b1",
+    "name": "聚富冉冉",
+    "district": "潭子區",
+    "road": "臺中市潭子區中山路一段",
+    "lat": 24.197583,
+    "lng": 120.702882,
+    "floors": 13,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-453b063c24e1",
+    "name": "楓巷拾光",
+    "district": "南屯區",
+    "road": "臺中市南屯區楓樹巷",
+    "lat": 24.116532,
+    "lng": 120.631998,
+    "floors": 5,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-d03411cdc18e",
+    "name": "德光捷境莊園",
+    "district": "梧棲區",
+    "road": "臺中市梧棲區光明東街",
+    "lat": 24.243909,
+    "lng": 120.557834,
+    "floors": 5,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-ac2f07b81cc4",
+    "name": "興宸三和",
+    "district": "大雅區",
+    "road": "臺中市大雅區雅潭路四段370巷",
+    "lat": 24.223126,
+    "lng": 120.660928,
+    "floors": 4,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-a2d3fa4adb4f",
+    "name": "?瑢莊",
+    "district": "安樂區",
+    "road": "基隆市安樂區麥金路",
+    "lat": 25.120358,
+    "lng": 121.722306,
+    "floors": 15,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-59279b1f3dee",
+    "name": "都?隱",
+    "district": "信義區",
+    "road": "基隆市信義區東信路180巷",
+    "lat": 25.130364,
+    "lng": 121.763731,
+    "floors": 9,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-e73166a2f7fa",
+    "name": "陞發icon",
+    "district": "善化區",
+    "road": "臺南市善化區建國路",
+    "lat": 23.12629,
+    "lng": 120.297592,
+    "floors": 13,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-c99d15563eb2",
+    "name": "和宜世界園",
+    "district": "永康區",
+    "road": "臺南市永康區東橋九路",
+    "lat": 23.021457,
+    "lng": 120.238475,
+    "floors": 25,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-ef5adc6f615f",
+    "name": "森億居NO.8",
+    "district": "關廟區",
+    "road": "臺南市關廟區保東路",
+    "lat": 22.996128,
+    "lng": 120.304478,
+    "floors": 4,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-08e3c1dd8ad4",
+    "name": "雙璽",
+    "district": "善化區",
+    "road": "臺南市善化區裕民街",
+    "lat": 23.134459,
+    "lng": 120.290136,
+    "floors": 15,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-e6eaf9db6363",
+    "name": "宏福悅",
+    "district": "東區",
+    "road": "臺南市東區仁和路",
+    "lat": 22.971458,
+    "lng": 120.232988,
+    "floors": 14,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-2e45c964ade9",
+    "name": "和紘善美",
+    "district": "善化區",
+    "road": "臺南市善化區光華路54巷",
+    "lat": 23.13439,
+    "lng": 120.303427,
+    "floors": 15,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-4ae8f6d413fc",
+    "name": "成大之森",
+    "district": "北區",
+    "road": "臺南市北區前鋒路",
+    "lat": 23.00578,
+    "lng": 120.216437,
+    "floors": 24,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-ab31f6d0bddc",
+    "name": "誠銳大謙",
+    "district": "麻豆區",
+    "road": "臺南市麻豆區新生南路750巷",
+    "lat": 23.176395,
+    "lng": 120.251452,
+    "floors": 8,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-6e56fac59b63",
+    "name": "太子雍越",
+    "district": "善化區",
+    "road": "臺南市善化區興華路",
+    "lat": 23.127625,
+    "lng": 120.299643,
+    "floors": 14,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-a35cb2f65bdb",
+    "name": "南科席揚C區",
+    "district": "善化區",
+    "road": "臺南市善化區文正路25巷",
+    "lat": 23.135258,
+    "lng": 120.286679,
+    "floors": 6,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-9958e2495b82",
+    "name": "匯醍醐",
+    "district": "旗山區",
+    "road": "高雄市旗山區中正路313巷",
+    "lat": 22.891999,
+    "lng": 120.479097,
+    "floors": 4,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-7b9fca3aa1c4",
+    "name": "幸福居12",
+    "district": "橋頭區",
+    "road": "高雄市橋頭區甲圍路豐田巷",
+    "lat": 22.74459,
+    "lng": 120.294238,
+    "floors": 7,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-553fb3739168",
+    "name": "郡都大成",
+    "district": "苓雅區",
+    "road": "高雄市苓雅區成功一路",
+    "lat": 22.613466,
+    "lng": 120.29795,
+    "floors": 23,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-82e6fdefdd2d",
+    "name": "夢安庭",
+    "district": "前鎮區",
+    "road": "高雄市前鎮區前鎮街135巷",
+    "lat": 22.606941,
+    "lng": 120.326645,
+    "floors": 12,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-7cb1dcd36ea0",
+    "name": "遠雄蘴靚",
+    "district": "楠梓區",
+    "road": "高雄市楠梓區惠正街",
+    "lat": 22.732725,
+    "lng": 120.324181,
+    "floors": 22,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-9f87fdc0e74a",
+    "name": "達麗世界學",
+    "district": "橋頭區",
+    "road": "高雄市橋頭區橋新三路",
+    "lat": 22.74267,
+    "lng": 120.309842,
+    "floors": 24,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-65904b6ef1b1",
+    "name": "佳鋐雄湛",
+    "district": "仁武區",
+    "road": "高雄市仁武區赤仁路62巷",
+    "lat": 22.676172,
+    "lng": 120.348266,
+    "floors": 13,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-d6c46b0ffe85",
+    "name": "?埕",
+    "district": "鼓山區",
+    "road": "高雄市鼓山區鼓山一路53巷",
+    "lat": 22.626335,
+    "lng": 120.277502,
+    "floors": 15,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-6314ffe81721",
+    "name": "京城文學苑II",
+    "district": "左營區",
+    "road": "高雄市左營區文學路",
+    "lat": 22.689275,
+    "lng": 120.314525,
+    "floors": 15,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-b9df76fc6a33",
+    "name": "喬宴",
+    "district": "橋頭區",
+    "road": "高雄市橋頭區里林西路",
+    "lat": 22.763405,
+    "lng": 120.288559,
+    "floors": 4,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-45abc906fc90",
+    "name": "松陽馥麗",
+    "district": "土城區",
+    "road": "新北市土城區永寧路",
+    "lat": 24.95632,
+    "lng": 121.429156,
+    "floors": 11,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-b5ff71c39c94",
+    "name": "德林天行T1",
+    "district": "新莊區",
+    "road": "新北市新莊區新知一路",
+    "lat": 25.062121,
+    "lng": 121.462713,
+    "floors": 16,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-e81a97bb60f8",
+    "name": "日健昌",
+    "district": "新莊區",
+    "road": "新北市新莊區昌盛街",
+    "lat": 25.049934,
+    "lng": 121.454938,
+    "floors": 24,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-c9b53c8ed1bb",
+    "name": "家?美",
+    "district": "林口區",
+    "road": "新北市林口區文化三路一段",
+    "lat": 25.066936,
+    "lng": 121.361242,
+    "floors": 13,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-fef164a93f2b",
+    "name": "國王大道KING PARK",
+    "district": "新莊區",
+    "road": "新北市新莊區中原路",
+    "lat": 25.054276,
+    "lng": 121.441462,
+    "floors": 15,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-070527b3e464",
+    "name": "立軒慕玥",
+    "district": "林口區",
+    "road": "新北市林口區民有街",
+    "lat": 25.077014,
+    "lng": 121.373147,
+    "floors": 13,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-b8c7ec69e818",
+    "name": "光全御苑",
+    "district": "淡水區",
+    "road": "新北市淡水區民族路65巷",
+    "lat": 25.135183,
+    "lng": 121.463226,
+    "floors": 22,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-9bc62d4f215a",
+    "name": "漢皇River Sky",
+    "district": "永和區",
+    "road": "新北市永和區保安路",
+    "lat": 25.015916,
+    "lng": 121.509522,
+    "floors": 35,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-82d560a1b5a8",
+    "name": "豐森大境",
+    "district": "中和區",
+    "road": "新北市中和區復興路49巷",
+    "lat": 24.988967,
+    "lng": 121.504345,
+    "floors": 14,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-7d604c581a38",
+    "name": "和御",
+    "district": "中和區",
+    "road": "新北市中和區連城路",
+    "lat": 24.997623,
+    "lng": 121.49405,
+    "floors": 22,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-235ec2527e44",
+    "name": "米蘭敦品-名門",
+    "district": "樹林區",
+    "road": "新北市樹林區中山路",
+    "lat": 24.972074,
+    "lng": 121.39501,
+    "floors": 11,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-a6fedebb9d72",
+    "name": "騰翔樹与苑",
+    "district": "樹林區",
+    "road": "新北市樹林區柑園街一段116巷",
+    "lat": 24.959306,
+    "lng": 121.399843,
+    "floors": 15,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-403548077705",
+    "name": "欣懋川玥",
+    "district": "樹林區",
+    "road": "新北市樹林區西圳街二段",
+    "lat": 24.957553,
+    "lng": 121.383629,
+    "floors": 11,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-d10101bbcdbb",
+    "name": "偉鉅雙捷韻",
+    "district": "中和區",
+    "road": "新北市中和區中正路167巷",
+    "lat": 24.993332,
+    "lng": 121.498269,
+    "floors": 11,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-48f32f5a8241",
+    "name": "京東賞",
+    "district": "板橋區",
+    "road": "新北市板橋區中山路二段",
+    "lat": 25.017048,
+    "lng": 121.476549,
+    "floors": 12,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-ea32e238615b",
+    "name": "遠雄合雅",
+    "district": "板橋區",
+    "road": "新北市板橋區南雅東路",
+    "lat": 25.007354,
+    "lng": 121.453726,
+    "floors": 24,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-e64f7f6dae3c",
+    "name": "府中興",
+    "district": "板橋區",
+    "road": "新北市板橋區府中路",
+    "lat": 25.002157,
+    "lng": 121.462834,
+    "floors": 15,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-f995dd3729c7",
+    "name": "遠雄信義CENTER",
+    "district": "板橋區",
+    "road": "新北市板橋區信義路",
+    "lat": 24.994575,
+    "lng": 121.45705,
+    "floors": 11,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-17f704f9f04f",
+    "name": "宏樸如嶼",
+    "district": "林口區",
+    "road": "新北市林口區文化三路二段",
+    "lat": 25.086093,
+    "lng": 121.378846,
+    "floors": 14,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-0a67f1dc9fa0",
+    "name": "友座豐禾",
+    "district": "永和區",
+    "road": "新北市永和區中山路一段99巷",
+    "lat": 25.010233,
+    "lng": 121.51128,
+    "floors": 28,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-33464c97e8ce",
+    "name": "家泰嘉潤丰藏",
+    "district": "土城區",
+    "road": "新北市土城區金城路二段",
+    "lat": 24.983279,
+    "lng": 121.457022,
+    "floors": 19,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-13a81ffb89d7",
+    "name": "SUN HOUSE",
+    "district": "淡水區",
+    "road": "新北市淡水區中正東路一段111巷",
+    "lat": 25.160881,
+    "lng": 121.454811,
+    "floors": 11,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-7bdd2a78b12f",
+    "name": "京美晴朗",
+    "district": "淡水區",
+    "road": "新北市淡水區港子坪一街",
+    "lat": 25.193702,
+    "lng": 121.4242,
+    "floors": 15,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-bf7aa03262a3",
+    "name": "擎天賦域．恆匯經貿中心",
+    "district": "林口區",
+    "road": "新北市林口區文化二路二段",
+    "lat": 25.081589,
+    "lng": 121.378831,
+    "floors": 32,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-c5ea34a7fd76",
+    "name": "馥華之道-鳳庭",
+    "district": "新莊區",
+    "road": "新北市新莊區福營路",
+    "lat": 25.019923,
+    "lng": 121.418864,
+    "floors": 32,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-d726d0cd50cc",
+    "name": "國揚創新科技大樓",
+    "district": "土城區",
+    "road": "新北市土城區金城路一段",
+    "lat": 24.972715,
+    "lng": 121.443899,
+    "floors": 16,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-023bd36e4e9a",
+    "name": "立陽頤興",
+    "district": "林口區",
+    "road": "新北市林口區吉祥路",
+    "lat": 25.08053,
+    "lng": 121.375091,
+    "floors": 23,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-d050f3fbdb8f",
+    "name": "新潤世界都心",
+    "district": "林口區",
+    "road": "新北市林口區文化三路二段",
+    "lat": 25.089912,
+    "lng": 121.381282,
+    "floors": 29,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-26f0d46395ff",
+    "name": "禾蓮心中美",
+    "district": "新莊區",
+    "road": "新北市新莊區中港路",
+    "lat": 25.040882,
+    "lng": 121.455132,
+    "floors": 15,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-fb44c2e08400",
+    "name": "證源富承",
+    "district": "林口區",
+    "road": "新北市林口區林口路",
+    "lat": 25.081255,
+    "lng": 121.388662,
+    "floors": 9,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-528d71effd96",
+    "name": "敦南之森",
+    "district": "新店區",
+    "road": "新北市新店區永安街",
+    "lat": 24.986903,
+    "lng": 121.519321,
+    "floors": 13,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-f11752c25271",
+    "name": "湯泉紅樹林",
+    "district": "淡水區",
+    "road": "新北市淡水區中正東路2段5巷",
+    "lat": 25.158548,
+    "lng": 121.459482,
+    "floors": 22,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-8adce3af5bbf",
+    "name": "雋揚元創科技大樓",
+    "district": "中和區",
+    "road": "新北市中和區中板路25巷",
+    "lat": 25.01105,
+    "lng": 121.483392,
+    "floors": 12,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-b8e0c4d051d7",
+    "name": "天好運3",
+    "district": "土城區",
+    "road": "新北市土城區科技路",
+    "lat": 24.958759,
+    "lng": 121.420847,
+    "floors": 10,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-148d225253b2",
+    "name": "立信雙星",
+    "district": "板橋區",
+    "road": "新北市板橋區華江一路",
+    "lat": 25.03394,
+    "lng": 121.469686,
+    "floors": 18,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-d89fa596b6d5",
+    "name": "悠森學",
+    "district": "板橋區",
+    "road": "新北市板橋區中正路325巷",
+    "lat": 25.019478,
+    "lng": 121.453666,
+    "floors": 15,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-828c47d54e08",
+    "name": "華垿",
+    "district": "新店區",
+    "road": "新北市新店區中央四街",
+    "lat": 24.975033,
+    "lng": 121.527555,
+    "floors": 11,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-389eae9caeb8",
+    "name": "梓園NEXT",
+    "district": "汐止區",
+    "road": "新北市汐止區橫科路73巷",
+    "lat": 25.051628,
+    "lng": 121.619327,
+    "floors": 10,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-3c4b30b0dd68",
+    "name": "協富青睞",
+    "district": "新店區",
+    "road": "新北市新店區百忍街",
+    "lat": 24.975835,
+    "lng": 121.533651,
+    "floors": 13,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-2a6d48c4d3f6",
+    "name": "台信琢岳",
+    "district": "土城區",
+    "road": "新北市土城區金城路二段",
+    "lat": 24.983279,
+    "lng": 121.457022,
+    "floors": 19,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-065244be9374",
+    "name": "若水秧翠",
+    "district": "土城區",
+    "road": "新北市土城區中央路四段46巷",
+    "lat": 24.961605,
+    "lng": 121.421109,
+    "floors": 14,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-f380db411bd7",
+    "name": "恆海山",
+    "district": "土城區",
+    "road": "新北市土城區明德路二段",
+    "lat": 24.983497,
+    "lng": 121.446994,
+    "floors": 9,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-a0063dde49ff",
+    "name": "嵐庭苑",
+    "district": "汐止區",
+    "road": "新北市汐止區明峰街",
+    "lat": 25.068477,
+    "lng": 121.626363,
+    "floors": 20,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-d51ecfb112fa",
+    "name": "慕軒",
+    "district": "土城區",
+    "road": "新北市土城區立仁街",
+    "lat": 24.983076,
+    "lng": 121.46047,
+    "floors": 15,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-9576a9dcd925",
+    "name": "小·學堂",
+    "district": "林口區",
+    "road": "新北市林口區民權路",
+    "lat": 25.084543,
+    "lng": 121.374654,
+    "floors": 14,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-fc75511e5ad1",
+    "name": "富麗ONE",
+    "district": "淡水區",
+    "road": "新北市淡水區新市二路三段172巷",
+    "lat": 25.192446,
+    "lng": 121.437051,
+    "floors": 15,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-d5b3be6c335b",
+    "name": "合康世紀?",
+    "district": "鶯歌區",
+    "road": "新北市鶯歌區鳳鳴路",
+    "lat": 24.967203,
+    "lng": 121.334559,
+    "floors": 11,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-9c11aec826e1",
+    "name": "星河帝寶",
+    "district": "三重區",
+    "road": "新北市三重區仁義街",
+    "lat": 25.079087,
+    "lng": 121.498148,
+    "floors": 15,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-646c94c03dfd",
+    "name": "地景新世代",
+    "district": "泰山區",
+    "road": "新北市泰山區明志路一段",
+    "lat": 25.05966,
+    "lng": 121.431866,
+    "floors": 15,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-5cecebffc473",
+    "name": "合嘉楓疆",
+    "district": "泰山區",
+    "road": "新北市泰山區和平街",
+    "lat": 25.064527,
+    "lng": 121.434802,
+    "floors": 22,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-e9bf3f084d82",
+    "name": "將捷舟際",
+    "district": "淡水區",
+    "road": "新北市淡水區中正東路一段",
+    "lat": 25.158027,
+    "lng": 121.458005,
+    "floors": 24,
+    "builtYear": null
+  },
+  {
+    "id": "lvr-db6230217492",
+    "name": "M PLUS",
+    "district": "永和區",
+    "road": "新北市永和區環河東路一段",
+    "lat": 25.017912,
+    "lng": 121.516257,
+    "floors": 25,
+    "builtYear": null
   }
 ]
