@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://cdn.jsdelivr.net https://overpass-api.de https://maps.mail.ru;"
+    />
+    <title>GeoVoice</title>
+    <link rel="stylesheet" href="css/tokens.css" />
+    <link rel="stylesheet" href="css/app.css" />
+    <script type="module" src="js/boot.js"></script>
+  </head>
+  <body>
+    <div id="app" class="app-shell">
+      <main id="tab-explore" class="tab-panel active">
+        <button id="btn-explore-start" class="start-btn" type="button">
+          <span id="explore-btn-title" class="start-btn-title">啟動探索</span>
+          <span id="explore-btn-sub" class="start-btn-sub">離線比對 GPS 與手機資料庫</span>
+        </button>
+
+        <section class="control-strip">
+          <div class="pill-group" id="radius-pills">
+            <button type="button" class="pill active" data-radius="500">500 m</button>
+            <button type="button" class="pill" data-radius="1000">1 km</button>
+            <button type="button" class="pill" data-radius="3000">3 km</button>
+          </div>
+          <div class="action-group">
+            <button type="button" class="pill action-pill" id="btn-local-overpass">
+              補抓本區
+            </button>
+            <button type="button" class="pill voice-pill" id="btn-tts-toggle" disabled>
+              語音朗讀
+            </button>
+          </div>
+        </section>
+
+        <section id="guide-banner" class="guide-banner hidden">
+          <div class="guide-banner-top">
+            <span id="guide-vibe" class="guide-vibe"></span>
+            <span id="guide-walk-badge" class="guide-badge"></span>
+          </div>
+          <p id="guide-calendar" class="guide-sub"></p>
+        </section>
+
+        <section id="guide-bullets" class="bullet-list"></section>
+
+        <section class="section-header">
+          <h2 class="section-title">周邊景點與補給</h2>
+          <span id="nearby-count" class="section-meta">0 筆</span>
+        </section>
+        <div id="nearby-list" class="place-list"></div>
+      </main>
+
+      <main id="tab-search" class="tab-panel">
+        <div class="search-bar-wrap">
+          <input
+            id="search-input"
+            class="search-input"
+            type="search"
+            placeholder="離線搜尋全台景點、廟宇、公園、超商、車站..."
+            autocomplete="off"
+          />
+          <button id="btn-search-gps" class="pill gps-pill" type="button">GPS 排序</button>
+        </div>
+
+        <div id="search-cat-pills" class="scroll-pills">
+          <button type="button" class="pill active" data-cat="all">全部</button>
+          <button type="button" class="pill" data-cat="culture">文化景點</button>
+          <button type="button" class="pill" data-cat="park">公園綠地</button>
+          <button type="button" class="pill" data-cat="market">市場商圈</button>
+          <button type="button" class="pill" data-cat="transit">交通車站</button>
+          <button type="button" class="pill" data-cat="convenience">便利商店</button>
+          <button type="button" class="pill" data-cat="hospital">醫院診所</button>
+          <button type="button" class="pill" data-cat="fuel">加油站</button>
+        </div>
+
+        <div class="section-header">
+          <span id="search-meta" class="section-meta">輸入關鍵字或選擇分類離線查詢</span>
+        </div>
+        <div id="search-list" class="place-list"></div>
+      </main>
+
+      <main id="tab-library" class="tab-panel">
+        <section class="card">
+          <div class="card-head">
+            <h2 class="card-title">離線資料庫狀態</h2>
+            <span id="db-version-badge" class="tag-badge">v2026.12.16</span>
+          </div>
+          <p id="db-stats-text" class="muted-text">讀取統計中...</p>
+          <div class="sync-row">
+            <label for="auto-sync-select" class="field-label">自動更新策略</label>
+            <select id="auto-sync-select" class="select-input">
+              <option value="wifi">僅 Wi-Fi 自動檢查（每 7 天）</option>
+              <option value="always">有網路時自動檢查（每 7 天）</option>
+              <option value="off">關閉自動檢查（純手動）</option>
+            </select>
+          </div>
+          <div class="btn-row">
+            <button id="btn-sync-static" class="btn-primary" type="button">
+              檢查全台圖資更新
+            </button>
+            <button id="btn-sync-local-lib" class="btn-secondary" type="button">
+              補抓此區 3 km
+            </button>
+          </div>
+          <p id="sync-status-msg" class="status-msg hidden"></p>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2 class="card-title">個人收藏與足跡</h2>
+            <span id="bookmark-count" class="section-meta">0 筆</span>
+          </div>
+          <div class="btn-row">
+            <button id="btn-export-bookmarks" class="btn-secondary" type="button">
+              匯出 JSON 備份
+            </button>
+            <label class="btn-secondary file-label">
+              匯入備份
+              <input id="input-import-bookmarks" type="file" accept=".json,application/json" hidden />
+            </label>
+          </div>
+          <div id="bookmark-list" class="place-list"></div>
+        </section>
+      </main>
+
+      <div id="global-toast" class="toast hidden"></div>
+
+      <footer class="app-footer">
+        <span id="footer-version" class="footer-version">v3.0.0</span>
+      </footer>
+
+      <nav class="bottom-nav" aria-label="主要導覽">
+        <button type="button" class="nav-btn active" data-tab="explore">探索</button>
+        <button type="button" class="nav-btn" data-tab="search">搜尋</button>
+        <button type="button" class="nav-btn" data-tab="library">本機庫</button>
+      </nav>
+    </div>
+    <script type="module" src="js/main.js"></script>
+  </body>
+</html>

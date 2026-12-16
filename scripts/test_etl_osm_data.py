@@ -99,5 +99,19 @@ class TestDataVersionBump(unittest.TestCase):
         self.assertNotEqual(next_same, next_suffix)
 
 
+class TestBuildOfflineDb(unittest.TestCase):
+    def test_resolve_nearest_township_and_normalize(self):
+        import build_offline_db
+
+        townships = [
+            {"city": "臺南市", "district": "中西區", "lat": 22.992, "lng": 120.202},
+            {"city": "臺北市", "district": "信義區", "lat": 25.033, "lng": 121.5654},
+        ]
+        city, dist = build_offline_db.resolve_nearest_township(22.9974, 120.2025, townships)
+        self.assertEqual((city, dist), ("臺南市", "中西區"))
+        self.assertEqual(build_offline_db.normalize_poi_category("market", "7-ELEVEN"), "convenience")
+        self.assertEqual(build_offline_db.normalize_poi_category("transit", "台南車站"), "transit")
+
+
 if __name__ == "__main__":
     unittest.main()

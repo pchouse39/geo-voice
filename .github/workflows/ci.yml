@@ -33,5 +33,8 @@ jobs:
         with:
           python-version: '3.13'
 
-      - name: Run Python ETL unit tests
+      - name: Run Python ETL & DB builder unit tests
         run: npm run test:py
+
+      - name: Build offline SQLite & WebView dist bundle
+        run: npm run build:web

@@ -1,46 +1,22 @@
-# Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
-
-# dependencies
 node_modules/
-
-# Expo
-.expo/
 dist/
-web-build/
-expo-env.d.ts
-
-# Native
-.kotlin/
-*.orig.*
+public/assets/databases/*.db
+android/.gradle/
+android/build/
+android/app/build/
+android/app/src/main/assets/public/
+android/capacitor-cordova-android-plugins/
+android/app/capacitor.build.gradle
+android/local.properties
+android/keystore.properties
+*.apk
+*.aab
+*.keystore
 *.jks
-*.p8
-*.p12
-*.key
-*.mobileprovision
-
-# Metro
-.metro-health-check*
-
-# debug
-npm-debug.*
-yarn-debug.*
-yarn-error.*
-
-# macOS
-.DS_Store
-*.pem
-
-# local env files
+*.log
 .env
 .env*.local
-
-# python
 __pycache__/
 *.py[cod]
-
-# typescript
 *.tsbuildinfo
-
-# generated native folders
-/ios
-/android
+.DS_Store
