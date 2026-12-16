@@ -2,6 +2,12 @@
 
 本檔案記錄各發佈版本的功能演進、離線資料庫規模與建置規範變更。
 
+## [2.3.1] - 2026-12-17（結構校準與系統主題跟隨修正）
+
+### 調整與修正
+- **修正系統主題跟隨設定**：[app.json](app.json) 之 `userInterfaceStyle` 由 `dark` 調整為 `automatic`，確保 [App.tsx](App.tsx) 可完整依 Android／iOS 系統設定切換日夜主題。
+- **補齊維護檔案結構一致性**：更新 [README.md](README.md) 完整專案目錄樹與環境變數說明、補充 [.env.example](.env.example) 之 `EXPO_PUBLIC_DATA_CDN_URL` 範本，並於 [AGENTS.md](AGENTS.md) 明確對齊測試清單與模組職責。
+
 ## [2.3.0] - 2026-12-16（極簡收斂介面、按需語音與離線資料庫熱更新機制）
 
 ### 介面精簡與體驗調整

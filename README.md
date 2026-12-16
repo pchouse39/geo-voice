@@ -7,7 +7,7 @@
 1. **極簡收斂介面與啟動整合**（[App.tsx](App.tsx)）：
    - 頂部直接配置主啟動按鍵，探索完成後將所在區域名稱直接整合於按鍵標題，最大化內容閱讀空間。
    - **預設靜音閱讀，按需啟動語音**：點擊啟動按鍵後僅產出結構化文字卡，需要收聽時再點擊卡片內「語音導覽」按鍵（或透過背景圍欄「立即收聽」通知喚醒朗讀）。
-   - 跟隨系統深淺主題與系統文字大小設定，並以 Android `includeFontPadding: false`、`textBreakStrategy="simple"` 與 `React.memo` 最佳化多行文字排版速度；底部僅保留極簡版本號，點擊即可手動檢查離線資料更新。
+   - 跟隨系統深淺主題（[app.json](app.json) 已設為 `automatic`）與系統文字大小設定，並以 Android `includeFontPadding: false`、`textBreakStrategy="simple"` 與 `React.memo` 最佳化多行文字排版速度；底部僅保留極簡版本號，點擊即可手動檢查離線資料更新。
 2. **免費開放圖資平行融合與維基摘錄**（[services/locationService.ts](services/locationService.ts)）：
    - 以 `Promise.allSettled` 平行呼叫 Nominatim 反向地理編碼、中文維基百科 GeoSearch + 批次引言摘錄（`fetchWikiExtracts`）、Open-Meteo 即時氣象與 Overpass QL（複合查詢古蹟、景點、廟宇、藝文場館、公園／市場與交通／醫院／加油站，含 `out center;`）。
    - 內建三級速度突波濾波 + EMA 平滑與 50 m / 5 分鐘空間位移快取（Overpass 異常時每 60 秒單獨重試）。
@@ -30,13 +30,21 @@
 ```text
 GEO-VOICE/
 ├── App.tsx                               # 主畫面、啟動整合按鈕、按需語音與 OTA 狀態顯示
+├── index.ts                              # Expo App 進入點
 ├── app.json                              # Expo 設定（版本、versionCode、權限、Plugins）
 ├── package.json                          # 相依套件、檢查與 Release 建置指令
+├── tsconfig.json                         # TypeScript 嚴格模式設定
+├── vitest.config.ts                      # Vitest 單元測試設定
+├── .env.example                          # 環境變數範本（Gemini Key、選用 CDN 位址）
+├── AGENTS.md                             # 專案開發、建置與 Git 同步規範
 ├── CHANGELOG.md                          # 版本變更紀錄
-├── assets/data/
-│   ├── attractions.json                  # 全台離線文化景點／公園／市場資料庫（30121 筆）
-│   ├── pois.json                         # 全台離線超商／醫院／加油站／車站資料庫（16813 筆）
-│   └── data_version.json                 # 離線資料版本與筆數清單
+├── LICENSE                               # 授權條款
+├── assets/
+│   ├── icon.png / splash-icon.png        # App 圖示與啟動畫面圖資（含 Android Adaptive Icon）
+│   └── data/
+│       ├── attractions.json              # 全台離線文化景點／公園／市場資料庫（30121 筆）
+│       ├── pois.json                     # 全台離線超商／醫院／加油站／車站資料庫（16813 筆）
+│       └── data_version.json             # 離線資料版本與筆數清單
 ├── components/
 │   ├── BulletTranscript.tsx              # 4 點結構化字卡元件
 │   ├── GuideBanner.tsx                   # 區域導遊情境橫幅元件
@@ -54,11 +62,14 @@ GEO-VOICE/
 │   ├── localPoiService.ts                # 離線生活補給 POI 檢索
 │   ├── dataUpdateService.ts              # 離線資料庫 CDN OTA 更新與狀態通知服務
 │   ├── guideContextService.ts            # 台灣假日與區域步行情境評估
-│   ├── memoryService.ts                  # Haversine 距離計算與記憶管理工具
+│   ├── memoryService.ts                  # 共用 Haversine 距離計算與記憶工具
 │   ├── geminiService.ts                  # 4 點結構化 AI 導覽產生器
 │   ├── speechService.ts                  # Audio Ducking 與 zh-TW TTS 播報
 │   ├── geofenceService.ts                # 150 m 地理圍欄與互動通知
-│   └── __tests__/                        # Vitest 核心服務單元測試
+│   └── __tests__/
+│       ├── dataUpdateService.test.ts     # OTA 更新與分塊快取單元測試
+│       ├── guideContextService.test.ts   # 假日與區域導覽情境單元測試
+│       └── locationService.test.ts       # 定位、快取、視線與 Overpass 容錯測試
 └── .github/workflows/
     ├── ci.yml                            # TypeScript、Vitest 與 Python ETL 自動檢查
     └── monthly-update.yml                # 每月 15 日全台離線 OSM 資料與清單更新排程
@@ -68,10 +79,11 @@ GEO-VOICE/
 
 ### 1. 環境設定
 
-複製 [.env.example](.env.example) 為 `.env`，填入 Gemini API Key：
+複製 [.env.example](.env.example) 為 `.env`，填入 Gemini API Key（如有自訂圖資 CDN 可選填 `EXPO_PUBLIC_DATA_CDN_URL`）：
 
 ```env
 EXPO_PUBLIC_GEMINI_API_KEY=your_gemini_api_key_here
+# EXPO_PUBLIC_DATA_CDN_URL=https://cdn.jsdelivr.net/gh/pchouse39/geo-voice@main/assets/data
 ```
 
 ### 2. 型別檢查與自動化測試

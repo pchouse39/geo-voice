@@ -29,11 +29,11 @@ This is an Expo / React Native mobile application (`GeoVoice`, Regional Tour Gui
   - `services/localPoiService.ts`: Offline lookup against `assets/data/pois.json` (16,813 convenience/fuel/hospital/transit POIs across Taiwan & offshore islands) with hot-swap setter (`setOfflinePois`).
   - `services/dataUpdateService.ts`: OTA CDN sync against `assets/data/data_version.json` with 512 KB chunked `AsyncStorage` persistence (safe under Android SQLite CursorWindow limits), live status callbacks (`checking`/`downloading`/`updated`/`up_to_date`/`error`), and `expo-notifications` local alerts.
   - `services/guideContextService.ts`: Offline 2026–2027 Taiwan holiday detection (`isTaiwanHolidayOrWeekend`) and regional tour context classification (`evaluateGuideContext`).
-  - `services/memoryService.ts`: AsyncStorage helpers and Haversine distance calculations.
+  - `services/memoryService.ts`: Shared `haversineDistanceM` spatial calculation (plus legacy AsyncStorage narration memory helpers).
   - `services/geminiService.ts`: Structured 4-bullet tour-guide prompt builder (incorporating Wiki extracts, `guideContext`, cultural POIs, living supplies, and silent 30-min `recentLandmarks` anti-repeat filter) with 404 model fallback (`gemini-3.5-flash-lite` -> `gemini-3-flash-preview` -> `gemini-2.5-flash-lite`).
   - `services/speechService.ts`: `expo-audio` Audio Ducking + `expo-speech` (`zh-TW`).
   - `services/geofenceService.ts`: `expo-task-manager` background geofencing + `expo-notifications` (`PLAY_NOW` action, 6h cooldown), prioritizing offline cultural attractions and transit hubs before Wiki GeoSearch fallback.
-- Automated unit tests live in `services/__tests__/` (Vitest) and `scripts/test_etl_osm_data.py` (`unittest`).
+- Automated unit tests live in `services/__tests__/` (`dataUpdateService.test.ts`, `guideContextService.test.ts`, `locationService.test.ts` via Vitest) and `scripts/test_etl_osm_data.py` (`unittest`).
 - Native shortcuts config plugin: `plugins/withNativeShortcuts.js` (generates iOS `NarrateLocationIntent.swift` and Android `GeoVoiceTileService.kt`).
 - Data pipeline: `scripts/etl_osm_data.py` supports `--mode osm-attractions`, `--mode osm-pois`, and `--mode all` across all 20 Taiwan/offshore regions and updates `assets/data/data_version.json`, automated monthly via `.github/workflows/monthly-update.yml`.
 
