@@ -2,7 +2,7 @@
   "expo": {
     "name": "GeoVoice",
     "slug": "geo-voice",
-    "version": "2.0.0",
+    "version": "2.3.0",
     "scheme": "geovoice",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -11,7 +11,7 @@
       "bundleIdentifier": "com.geovoice.app",
       "supportsTablet": false,
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "GeoVoice 需要取得您的位置，為您即時導覽周邊文史景點與社區生活圈。",
+        "NSLocationWhenInUseUsageDescription": "GeoVoice 需要取得您的位置，為您即時導覽周邊文化景點與生活補給資訊。",
         "NSLocationAlwaysAndWhenInUseUsageDescription": "GeoVoice 需要背景定位權限，以在您接近特色地標時透過地理圍欄主動發送語音導覽提醒。",
         "UIBackgroundModes": [
           "location",
@@ -21,6 +21,7 @@
     },
     "android": {
       "package": "com.geovoice.app",
+      "versionCode": 4,
       "adaptiveIcon": {
         "backgroundColor": "#0B0F19",
         "foregroundImage": "./assets/android-icon-foreground.png",

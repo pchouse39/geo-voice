@@ -1,20 +1,23 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { FontScaleLevel, ThemeTokens } from './theme';
+import {
+  FAST_TEXT_PROPS,
+  SYSTEM_FONT_MEDIUM,
+  SYSTEM_FONT_REGULAR,
+  ThemeTokens,
+} from './theme';
 
 interface BulletTranscriptProps {
   transcript: string;
   theme: ThemeTokens;
-  fontScale: FontScaleLevel;
 }
 
 /**
- * 將條列式情報文字解析為結構化微卡片呈現。
+ * 將條列式導覽文字解析為結構化微卡片呈現（跟隨系統字級與靜態字體優化）。
  */
-export function BulletTranscript({
+export const BulletTranscript = React.memo(function BulletTranscript({
   transcript,
   theme,
-  fontScale,
 }: BulletTranscriptProps) {
   const lines = transcript
     .split(/\r?\n/)
@@ -26,19 +29,17 @@ export function BulletTranscript({
   if (!hasBullets) {
     return (
       <Text
-        style={[
-          styles.transcriptText,
-          {
-            color: theme.transcriptText,
-            fontSize: Math.round(15.5 * fontScale),
-            lineHeight: Math.round(25 * fontScale),
-          },
-        ]}
+        {...FAST_TEXT_PROPS}
+        style={[styles.plainText, { color: theme.transcriptText }]}
       >
         {transcript}
       </Text>
     );
   }
+
+  const cardBg = theme.isDark
+    ? 'rgba(255, 255, 255, 0.04)'
+    : 'rgba(0, 0, 0, 0.03)';
 
   return (
     <View style={styles.bulletList}>
@@ -54,12 +55,7 @@ export function BulletTranscript({
             key={`${index}-${label}`}
             style={[
               styles.bulletCard,
-              {
-                backgroundColor: theme.isDark
-                  ? 'rgba(255, 255, 255, 0.04)'
-                  : 'rgba(0, 0, 0, 0.03)',
-                borderColor: theme.border,
-              },
+              { backgroundColor: cardBg, borderColor: theme.border },
             ]}
           >
             {hasLabel ? (
@@ -68,27 +64,16 @@ export function BulletTranscript({
                   style={[styles.bulletDot, { backgroundColor: theme.accent }]}
                 />
                 <Text
-                  style={[
-                    styles.bulletLabel,
-                    {
-                      color: theme.badgeText,
-                      fontSize: Math.round(13 * Math.min(fontScale, 1.25)),
-                    },
-                  ]}
+                  {...FAST_TEXT_PROPS}
+                  style={[styles.bulletLabel, { color: theme.badgeText }]}
                 >
                   {label}
                 </Text>
               </View>
             ) : null}
             <Text
-              style={[
-                styles.transcriptText,
-                {
-                  color: theme.transcriptText,
-                  fontSize: Math.round(15 * fontScale),
-                  lineHeight: Math.round(23 * fontScale),
-                },
-              ]}
+              {...FAST_TEXT_PROPS}
+              style={[styles.transcriptText, { color: theme.transcriptText }]}
             >
               {body}
             </Text>
@@ -97,7 +82,7 @@ export function BulletTranscript({
       })}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   bulletList: {
@@ -121,7 +106,19 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   bulletLabel: {
+    fontFamily: SYSTEM_FONT_MEDIUM,
+    fontSize: 13,
     fontWeight: '700',
+    letterSpacing: 0.3,
   },
-  transcriptText: {},
+  plainText: {
+    fontFamily: SYSTEM_FONT_REGULAR,
+    fontSize: 15.5,
+    lineHeight: 25,
+  },
+  transcriptText: {
+    fontFamily: SYSTEM_FONT_REGULAR,
+    fontSize: 15,
+    lineHeight: 23,
+  },
 });

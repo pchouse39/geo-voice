@@ -1,4 +1,4 @@
-name: Monthly Community Database Update
+name: Monthly Offline Attractions & POIs Update
 
 on:
   schedule:
@@ -10,7 +10,7 @@ permissions:
   contents: write
 
 jobs:
-  update-communities:
+  update-osm-data:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -21,19 +21,25 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version: '3.13'
 
-      - name: Run Taiwan MOI LVR ETL
-        run: python scripts/etl_communities.py --mode remote
+      - name: Run ETL unit tests
+        run: python -m unittest scripts/test_etl_osm_data.py -v
 
-      - name: Commit and push if database updated
+      - name: Run Taiwan OSM Attractions & POIs ETL
+        run: |
+          for city in taipei newtaipei keelung taoyuan hsinchu miaoli taichung changhua nantou yunlin chiayi tainan kaohsiung pingtung yilan hualien taitung penghu kinmen lienchiang; do
+            python -u scripts/etl_osm_data.py --mode all --city "$city"
+          done
+
+      - name: Commit and push if datasets updated
         run: |
           if [[ -n "$(git status --porcelain assets/data/)" ]]; then
             git config user.name "github-actions[bot]"
             git config user.email "github-actions[bot]@users.noreply.github.com"
-            git add assets/data/communities.json assets/data/version.json scripts/geocode_cache.json
-            git commit -m "chore(data): monthly update Taiwan LVR community database"
+            git add assets/data/attractions.json assets/data/pois.json assets/data/data_version.json
+            git commit -m "chore(data): monthly update Taiwan OSM attractions and POIs"
             git push origin HEAD:main
           else
-            echo "No changes to community database."
+            echo "No changes to offline datasets."
           fi

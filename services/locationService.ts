@@ -1,4 +1,5 @@
 import * as Location from 'expo-location';
+import { findOfflineAttractions } from './localAttractionService';
 import { findOfflinePois } from './localPoiService';
 import { SPATIAL_CONFIG } from './spatialConfig';
 import { haversineDistanceM } from './memoryService';
@@ -18,13 +19,14 @@ export interface WikiLandmark {
   angleDiffDeg: number;
   isInSight: boolean;
   relativeDirection: string | null;
+  summary?: string;
 }
 
 export interface OsmPoi {
   id: string;
   name: string;
   category:
-    | 'building'
+    | 'culture'
     | 'hospital'
     | 'transit'
     | 'fuel'
@@ -38,7 +40,6 @@ export interface OsmPoi {
   angleDiffDeg: number;
   isInSight: boolean;
   relativeDirection: string | null;
-  levels?: number;
   tags?: Record<string, string>;
 }
 
@@ -80,8 +81,8 @@ export interface SpatialEnvironmentData {
   weather: WeatherInfo | null;
   commercialCount: number;
   wikiLandmarks: WikiLandmark[];
+  culturalPois: OsmPoi[];
   hotspotPois: OsmPoi[];
-  osmBuildings: OsmPoi[];
   livingFacilities: OsmPoi[];
   cacheHit: boolean;
 }
@@ -95,14 +96,19 @@ interface RawSpatialCache {
   commercialCount: number;
   overpassOk: boolean;
   overpassLastAttempt: number;
-  rawWiki: Array<{ pageid: number; title: string; lat: number; lng: number }>;
+  rawWiki: Array<{
+    pageid: number;
+    title: string;
+    lat: number;
+    lng: number;
+    summary?: string;
+  }>;
   rawOsm: Array<{
     id: string;
     name: string;
     category: OsmPoi['category'];
     lat: number;
     lng: number;
-    levels?: number;
     tags?: Record<string, string>;
   }>;
 }
@@ -152,7 +158,7 @@ export function getRelativeDirectionLabel(
 ): string | null {
   if (headingDeg === null) return null;
   const rel = (bearingDeg - headingDeg + 360) % 360;
-  if (rel <= 45 || rel >= 315) return '車頭前方';
+  if (rel <= 45 || rel >= 315) return '正前方';
   if (rel > 45 && rel <= 135) return '右側';
   if (rel > 135 && rel < 225) return '後方';
   return '左側';
@@ -351,6 +357,53 @@ export async function fetchWikiGeoSearch(
   }));
 }
 
+/**
+ * 批次抓取最近維基百科地標條目的首段摘要（單次 HTTP 請求，2.5 秒逾時容災）。
+ */
+async function fetchWikiExtracts(
+  pageIds: number[]
+): Promise<Record<number, string>> {
+  if (pageIds.length === 0) return {};
+  try {
+    const params = new URLSearchParams({
+      action: 'query',
+      prop: 'extracts',
+      exintro: '1',
+      explaintext: '1',
+      exchars: '220',
+      pageids: pageIds.slice(0, 2).join('|'),
+      format: 'json',
+      origin: '*',
+    });
+    const res = await fetchWithTimeout(
+      `${SPATIAL_CONFIG.WIKI_GEOSEARCH_URL}?${params.toString()}`,
+      {},
+      2500
+    );
+    if (!res.ok) return {};
+    const data = await res.json();
+    const pages = data?.query?.pages;
+    if (!pages || typeof pages !== 'object') return {};
+
+    const result: Record<number, string> = {};
+    for (const page of Object.values(pages) as Array<{
+      pageid?: number;
+      extract?: string;
+    }>) {
+      if (
+        typeof page?.pageid === 'number' &&
+        typeof page?.extract === 'string' &&
+        page.extract.trim()
+      ) {
+        result[page.pageid] = page.extract.replace(/\s+/g, ' ').trim();
+      }
+    }
+    return result;
+  } catch {
+    return {};
+  }
+}
+
 async function fetchOpenMeteoWeather(
   lat: number,
   lng: number
@@ -399,15 +452,13 @@ async function fetchOverpassCompound(
 ): Promise<{ rawOsm: RawSpatialCache['rawOsm']; commercialCount: number }> {
   const rScan = SPATIAL_CONFIG.NEARBY_SCAN_RADIUS_M;
 
-  // 單次複合查詢：社區大樓 (450m 內以便高速/低速共用)、載客熱點（醫院/軌道站點/學校/商場）、補給點與商業密度計數
+  // 單次複合查詢：觀光古蹟/景點/廟宇、公園與生活交通補給點
   const query = `
 [out:json][timeout:10];
 (
-  nwr["building"]["building:levels"](around:${rScan},${lat},${lng});
-  nwr["building"]["name"](around:250,${lat},${lng});
-  nwr["building"="apartments"]["name"](around:${rScan},${lat},${lng});
-  nwr["building"="residential"]["name"](around:${rScan},${lat},${lng});
-  nwr["amenity"~"^(hospital|clinic|school|university|bus_station|marketplace)$"]["name"](around:${rScan},${lat},${lng});
+  nwr["historic"]["name"](around:${rScan},${lat},${lng});
+  nwr["tourism"~"^(attraction|museum|monument|memorial|viewpoint|artwork|theme_park)$"]["name"](around:${rScan},${lat},${lng});
+  nwr["amenity"~"^(place_of_worship|arts_centre|theatre|hospital|clinic|school|university|bus_station|marketplace)$"]["name"](around:${rScan},${lat},${lng});
   nwr["amenity"~"^(fuel|toilets)$"](around:${rScan},${lat},${lng});
   nwr["amenity"~"^(restaurant|cafe|fast_food)$"](around:${rScan},${lat},${lng});
   nwr["railway"~"^(station|halt|subway_entrance)$"]["name"](around:${rScan},${lat},${lng});
@@ -500,11 +551,18 @@ out center;
       continue;
     }
 
-    let category: OsmPoi['category'] = 'market';
-    let levels: number | undefined;
+    let category: OsmPoi['category'] | null = null;
 
-    // 優先判斷功能標籤（避免帶 building=yes 的超商、醫院、學校被誤歸類為純建築）
-    if (tags.railway || tags.station || tags.amenity === 'bus_station') {
+    // 判斷觀光文史與生活補給標籤
+    if (
+      tags.historic ||
+      tags.tourism ||
+      tags.amenity === 'place_of_worship' ||
+      tags.amenity === 'arts_centre' ||
+      tags.amenity === 'theatre'
+    ) {
+      category = 'culture';
+    } else if (tags.railway || tags.station || tags.amenity === 'bus_station') {
       category = 'transit';
     } else if (tags.amenity === 'hospital' || tags.amenity === 'clinic') {
       category = 'hospital';
@@ -522,13 +580,9 @@ out center;
       tags.amenity === 'marketplace'
     ) {
       category = 'market';
-    } else if (tags.building) {
-      category = 'building';
-      const parsedLevels = Number(tags['building:levels']);
-      if (Number.isFinite(parsedLevels) && parsedLevels > 0) {
-        levels = parsedLevels;
-      }
     }
+
+    if (!category) continue;
 
     rawOsm.push({
       id: `${el.type}-${el.id}`,
@@ -536,7 +590,6 @@ out center;
       category,
       lat: elLat,
       lng: elLng,
-      levels,
       tags,
     });
   }
@@ -552,8 +605,8 @@ function enrichSpatialItems(
   raw: RawSpatialCache
 ): {
   wikiLandmarks: WikiLandmark[];
+  culturalPois: OsmPoi[];
   hotspotPois: OsmPoi[];
-  osmBuildings: OsmPoi[];
   livingFacilities: OsmPoi[];
 } {
   const computeMetrics = (itemLat: number, itemLng: number) => {
@@ -583,14 +636,14 @@ function enrichSpatialItems(
     ...computeMetrics(item.lat, item.lng),
   }));
 
+  const culturalPois = enrichedOsm
+    .filter((i) => i.category === 'culture')
+    .sort((a, b) => a.distanceM - b.distanceM);
+
   const hotspotPois = enrichedOsm
     .filter((i) =>
       ['hospital', 'transit', 'school', 'market'].includes(i.category)
     )
-    .sort((a, b) => a.distanceM - b.distanceM);
-
-  const osmBuildings = enrichedOsm
-    .filter((i) => i.category === 'building')
     .sort((a, b) => a.distanceM - b.distanceM);
 
   const livingFacilities = enrichedOsm
@@ -599,8 +652,8 @@ function enrichSpatialItems(
 
   return {
     wikiLandmarks,
+    culturalPois,
     hotspotPois,
-    osmBuildings,
     livingFacilities,
   };
 }
@@ -715,6 +768,12 @@ export async function getSpatialEnvironment(): Promise<SpatialEnvironmentData> {
       headingDeg,
       canUseDirectionalLock
     );
+    const offlineAttr = findOfflineAttractions(
+      lat,
+      lng,
+      headingDeg,
+      canUseDirectionalLock
+    );
     const effectiveCommercialCount = spatialCache.overpassOk
       ? spatialCache.commercialCount
       : offline.livingFacilities.filter((f) => f.category === 'market').length;
@@ -725,11 +784,14 @@ export async function getSpatialEnvironment(): Promise<SpatialEnvironmentData> {
       weather: spatialCache.weather,
       commercialCount: effectiveCommercialCount,
       wikiLandmarks: recomputed.wikiLandmarks,
-      osmBuildings: recomputed.osmBuildings,
+      culturalPois: mergePoiLists(
+        recomputed.culturalPois,
+        offlineAttr.culturalPois
+      ),
       hotspotPois: mergePoiLists(recomputed.hotspotPois, offline.hotspotPois),
       livingFacilities: mergePoiLists(
-        recomputed.livingFacilities,
-        offline.livingFacilities
+        mergePoiLists(recomputed.livingFacilities, offline.livingFacilities),
+        offlineAttr.parkAndMarketPois
       ),
       cacheHit: true,
     };
@@ -758,7 +820,22 @@ export async function getSpatialEnvironment(): Promise<SpatialEnvironmentData> {
         };
 
   const overpassOk = overpassRes.status === 'fulfilled';
-  const rawWiki = wikiRes.status === 'fulfilled' ? wikiRes.value : [];
+  const rawWikiBase = wikiRes.status === 'fulfilled' ? wikiRes.value : [];
+  // 針對距離最近的 2 筆維基百科地標抓回首段摘要（供導遊講解真實史實，2.5 秒逾時保護）
+  const sortedWikiIds = [...rawWikiBase]
+    .sort(
+      (a, b) =>
+        haversineDistanceM(lat, lng, a.lat, a.lng) -
+        haversineDistanceM(lat, lng, b.lat, b.lng)
+    )
+    .slice(0, 2)
+    .map((w) => w.pageid);
+  const wikiExtracts = await fetchWikiExtracts(sortedWikiIds);
+  const rawWiki = rawWikiBase.map((w) => ({
+    ...w,
+    summary: wikiExtracts[w.pageid],
+  }));
+
   const rawOsm = overpassOk ? overpassRes.value.rawOsm : [];
   const commercialCount = overpassOk ? overpassRes.value.commercialCount : 0;
   const weather = weatherRes.status === 'fulfilled' ? weatherRes.value : null;
@@ -789,10 +866,20 @@ export async function getSpatialEnvironment(): Promise<SpatialEnvironmentData> {
     nextCache
   );
   const offline = findOfflinePois(lat, lng, headingDeg, canUseDirectionalLock);
+  const offlineAttr = findOfflineAttractions(
+    lat,
+    lng,
+    headingDeg,
+    canUseDirectionalLock
+  );
+  const culturalPois = mergePoiLists(
+    enriched.culturalPois,
+    offlineAttr.culturalPois
+  );
   const hotspotPois = mergePoiLists(enriched.hotspotPois, offline.hotspotPois);
   const livingFacilities = mergePoiLists(
-    enriched.livingFacilities,
-    offline.livingFacilities
+    mergePoiLists(enriched.livingFacilities, offline.livingFacilities),
+    offlineAttr.parkAndMarketPois
   );
   const effectiveCommercialCount =
     overpassRes.status === 'fulfilled'
@@ -805,7 +892,7 @@ export async function getSpatialEnvironment(): Promise<SpatialEnvironmentData> {
     weather,
     commercialCount: effectiveCommercialCount,
     wikiLandmarks: enriched.wikiLandmarks,
-    osmBuildings: enriched.osmBuildings,
+    culturalPois,
     hotspotPois,
     livingFacilities,
     cacheHit: false,

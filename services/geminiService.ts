@@ -1,15 +1,10 @@
-import {
-  DriverDecision,
-  evaluateDriverDecision,
-} from './driverDecisionService';
-import { CommunityClusterResult } from './localCommunityService';
+import { evaluateGuideContext, GuideContext } from './guideContextService';
 import { SpatialEnvironmentData } from './locationService';
-import { ExploreMode, SPATIAL_CONFIG } from './spatialConfig';
+import { SPATIAL_CONFIG } from './spatialConfig';
 
 export interface NarrationResult {
   script: string;
-  voiceScript: string;
-  decision: DriverDecision;
+  guideContext: GuideContext;
   referencedLandmarks: string[];
 }
 
@@ -21,64 +16,20 @@ function getTimeSegmentLabel(date: Date): string {
     date.getMinutes()
   ).padStart(2, '0')}`;
 
-  let period = '深夜時段';
-  if (hour >= 6 && hour < 9) period = '早高峰通勤時段';
-  else if (hour >= 9 && hour < 11) period = '上午商務與就醫時段';
-  else if (hour >= 11 && hour < 14) period = '午間餐飲商務時段';
-  else if (hour >= 14 && hour < 16) period = '下午離峰時段';
-  else if (hour >= 16 && hour < 19) period = '放學與下班尖峰時段';
-  else if (hour >= 19 && hour < 23) period = '晚間商圈與餐飲時段';
+  let period = '夜晚時段';
+  if (hour >= 5 && hour < 9) period = '清晨時段';
+  else if (hour >= 9 && hour < 12) period = '上午時段';
+  else if (hour >= 12 && hour < 14) period = '午間時段';
+  else if (hour >= 14 && hour < 17) period = '午後時段';
+  else if (hour >= 17 && hour < 21) period = '傍晚與夜市時段';
 
   return `${dayLabel} ${hhmm}（${period}）`;
 }
 
-function buildContextTags(
-  date: Date,
-  env: SpatialEnvironmentData,
-  cluster: CommunityClusterResult,
-  decision: DriverDecision
-): string[] {
-  const tags: string[] = [decision.calendarLabel];
-  const isWeekday = !decision.isHolidayOrWeekend;
-  const minutes = date.getHours() * 60 + date.getMinutes();
-
-  const hasSchool = env.hotspotPois.some((p) => p.category === 'school');
-  const hasHospital = env.hotspotPois.some((p) => p.category === 'hospital');
-  const hasTransit = env.hotspotPois.some((p) => p.category === 'transit');
-
-  if (env.weather?.isRaining) {
-    tags.push('降雨叫車需求高峰（軌道出口、商場與大型社區大廳易有臨時叫車）');
-  }
-  if (isWeekday && hasSchool && minutes >= 435 && minutes <= 500) {
-    tags.push('平日上學接送尖峰');
-  }
-  if (isWeekday && hasSchool && minutes >= 950 && minutes <= 1065) {
-    tags.push('平日放學接送時段');
-  }
-  if (
-    isWeekday &&
-    hasHospital &&
-    ((minutes >= 510 && minutes <= 720) || (minutes >= 810 && minutes <= 990))
-  ) {
-    tags.push('平日醫院門診看診與離院人潮');
-  }
-  if ((minutes >= 1260 || minutes < 120) && env.commercialCount >= 8) {
-    tags.push('夜間餐飲與商圈返家需求');
-  }
-  if (hasTransit) {
-    tags.push('軌道／轉運站短程接駁熱區');
-  }
-  if (cluster.totalCount >= 5 || cluster.highRiseCount >= 2) {
-    tags.push('高密度住宅聚落（社區出勤叫車頻率高）');
-  }
-
-  return tags;
-}
-
 function buildSpatialSummary(
   env: SpatialEnvironmentData,
-  cluster: CommunityClusterResult,
-  decision: DriverDecision
+  guideContext: GuideContext,
+  recentLandmarks: string[]
 ): string {
   const {
     address,
@@ -86,169 +37,101 @@ function buildSpatialSummary(
     weather,
     commercialCount,
     wikiLandmarks,
+    culturalPois,
     hotspotPois,
     livingFacilities,
   } = env;
   const nowDate = new Date(sensor.timestamp);
   const timeInfo = getTimeSegmentLabel(nowDate);
-  const contextTags = buildContextTags(nowDate, env, cluster, decision);
 
-  const commercialLevel =
-    commercialCount >= 12
-      ? '高活絡商圈（適合巡迴或排班）'
-      : commercialCount >= 4
-        ? '一般生活商業區'
-        : '餐飲超商稀少（較僻靜路段）';
-
-  const locationLine = `目前時間：${timeInfo}（${decision.calendarLabel}）。${
+  const locationLine = `目前時間：${timeInfo}（${guideContext.calendarLabel}）。${
     weather ? `目前天氣：${weather.summary}。` : ''
-  }所在位置：${address.city}${address.district} ${address.road}（道路屬性：${address.roadTypeLabel}，${decision.roadAdvice}），車速 ${sensor.filteredSpeedKmh} km/h，商業活絡度：450m 內餐飲與超商共 ${commercialCount} 處（${commercialLevel}）。`;
+  }所在位置：${address.city}${address.district} ${address.road}（${address.suburb ? `鄰近 ${address.suburb}，` : ''}${address.roadTypeLabel}，${guideContext.roadAdvice}），周邊 450m 餐飲與店家約 ${commercialCount} 處。`;
 
-  const decisionLine = `【系統決策評估】熱度 ${decision.heatScore} 分｜${decision.actionLabel}｜客群類型：${decision.tripProfile}${
-    decision.moveSuggestion ? `｜移動建議：${decision.moveSuggestion}` : ''
+  const vibeLine = `【區域導覽定調】街區氛圍：${guideContext.districtVibe}｜漫遊建議：${guideContext.walkBadge}${
+    guideContext.nearestLandmarkHint
+      ? `｜${guideContext.nearestLandmarkHint}`
+      : ''
   }`;
 
-  const clusterHeader = `【${cluster.radiusM}m 內社區聚落統計：共 ${cluster.totalCount} 處社區，其中 ${cluster.highRiseCount} 處為 12 層以上高樓社區】`;
-  const communityLines =
-    cluster.communities.length > 0
-      ? cluster.communities
-          .slice(0, 5)
-          .map((c) => {
-            const dirTag = c.relativeDirection ? `${c.relativeDirection} ` : '';
-            const sourceTag = c.source === 'gov_lvr' ? '政府實價登錄' : 'OSM建築';
-            const floorText = c.floors ? `${c.floors} 層` : '樓層未知';
-            const yearText =
-              c.builtYear !== null ? `，屋齡約 ${c.ageYears} 年` : '';
-            return `- ${dirTag}${c.distanceM}m：${c.name}（${sourceTag}，${floorText}${yearText}）`;
-          })
-          .join('\n')
-      : `（${cluster.radiusM}m 內無建案或大型社區紀錄）`;
+  const avoidLine =
+    recentLandmarks.length > 0
+      ? `【防重複提示】剛才已介紹「${recentLandmarks.join('、')}」，若周圍還有其他未講過的地標或景點，請優先介紹新對象。`
+      : '';
 
-  const hotspotLines =
-    hotspotPois.length > 0
-      ? hotspotPois
-          .slice(0, 8)
-          .map((p) => {
-            const dir = p.relativeDirection ? `${p.relativeDirection} ` : '';
-            return `- [${p.category}] ${dir}${p.distanceM}m：${p.name}`;
-          })
+  const cultureLines =
+    culturalPois.length > 0
+      ? culturalPois
+          .slice(0, 6)
+          .map((c) => `- ${c.distanceM}m：${c.name}`)
           .join('\n')
-      : '（450m 內無醫院/軌道站點/學校/商場紀錄）';
+      : '（450m 內無 OSM 標註古蹟/廟宇/景點）';
 
   const wikiLines =
     wikiLandmarks.length > 0
       ? wikiLandmarks
           .slice(0, 4)
           .map((w) => {
-            const dir = w.relativeDirection ? `${w.relativeDirection} ` : '';
-            return `- ${dir}${w.distanceM}m：${w.title}`;
+            const extractText = w.summary ? `\n  史料摘要：${w.summary}` : '';
+            return `- ${w.distanceM}m：${w.title}${extractText}`;
           })
           .join('\n')
-      : '（450m 內無大型地標）';
+      : '（450m 內無中文維基百科地標條目）';
 
+  const transitAndSupply = [...hotspotPois, ...livingFacilities].filter(
+    (p, idx, arr) => arr.findIndex((x) => x.name === p.name) === idx
+  );
   const supplyLines =
-    livingFacilities.length > 0
-      ? livingFacilities
-          .slice(0, 6)
-          .map((f) => {
-            const dir = f.relativeDirection ? `${f.relativeDirection} ` : '';
-            return `- [${f.category}] ${dir}${f.distanceM}m：${f.name}`;
-          })
+    transitAndSupply.length > 0
+      ? transitAndSupply
+          .slice(0, 8)
+          .map((f) => `- [${f.category}] ${f.distanceM}m：${f.name}`)
           .join('\n')
-      : '（450m 內無公園/加油站/超商紀錄）';
-
-  const tagsLine = `【系統判別即時情境】\n${contextTags
-    .map((t) => `- ${t}`)
-    .join('\n')}`;
+      : '（450m 內無交通站點/公園/超商紀錄）';
 
   return [
     locationLine,
-    decisionLine,
-    tagsLine,
-    `${clusterHeader}\n${communityLines}`,
-    `【450m 內載客熱點（醫院/軌道站點/學校/商場）】\n${hotspotLines}`,
-    `【450m 內區域大型地標】\n${wikiLines}`,
-    `【450m 內司機補給點（公園/加油站/超商）】\n${supplyLines}`,
-  ].join('\n\n');
+    vibeLine,
+    avoidLine,
+    `【450m 內觀光古蹟、廟宇與景點】\n${cultureLines}`,
+    `【450m 內維基百科地標與真實摘要】\n${wikiLines}`,
+    `【450m 內交通接駁、公園、市場與超商補給】\n${supplyLines}`,
+  ]
+    .filter(Boolean)
+    .join('\n\n');
 }
 
-function buildDynamicPrompt(
+function buildGuidePrompt(
   env: SpatialEnvironmentData,
-  cluster: CommunityClusterResult,
-  decision: DriverDecision
+  guideContext: GuideContext,
+  recentLandmarks: string[]
 ): string {
-  const spatialSummary = buildSpatialSummary(env, cluster, decision);
+  const spatialSummary = buildSpatialSummary(
+    env,
+    guideContext,
+    recentLandmarks
+  );
 
-  // 高速移動覆寫（濾波後時速 > 30 km/h）
-  if (env.sensor.isHighSpeed) {
-    return `你是計程車駕駛專用的極簡語音情報雷達。目前車速 ${env.sensor.filteredSpeedKmh} km/h，請產生「40 字以內」快閃播報：
-- 直接報出：目前行政區路名 + 決策動作 + 450m 內最顯著的載客地標與相對方位。
-- 嚴禁文史故事、客套話、敬語、Emoji 或括號。
+  return `你是一位親切專業的台灣在地區域導遊。請根據以下即時空間資料、維基百科史料摘要與天候時段，以台灣繁體中文輸出結構化導覽重點。
 
-${spatialSummary}`;
-  }
-
-  // 視聽分流：單次請求同時產出「語音快報 (VOICE)」與「螢幕條列詳報 (SCREEN)」
-  return `你是台灣計程車駕駛專用的即時決策情報雷達。請根據以下空間資料、系統決策評估、道路屬性與即時情境，以台灣繁體中文輸出兩段內容：
-
-請嚴格遵守輸出格式（務必包含 VOICE: 與 SCREEN: 兩段標記）：
-
-VOICE:
-（50 至 65 字，適合 10 至 12 秒語音快報：直接唸出「建議動作與道路動線」＋「核心熱點與相對方位」＋「時段客群預期（短程高週轉或中長程）」。不唸補給點與多棟社區明細，嚴禁客套話與敬語。）
-
-SCREEN:
-（85 至 130 字，每項一行，開頭固定使用「• 」，無該項資料則直接略過該行，所有點位務必附帶相對方位與距離）：
-• 路段熱點：道路屬性（幹道或巷弄動線建議）、商業活絡度與 450m 內核心 1 至 2 個叫車熱點（含方位與距離）。
-• 周邊社區：若【社區聚落統計】有列出社區，務必點出聚落數量（共幾處）與 1 至 2 個社區／大樓具體名稱（含相對方位、距離與樓層數，樓層未知則僅報名稱與距離；僅在完全無紀錄時才略過）。
-• 時段客群：結合目前時間、假日／平日模式、降雨與客群類型（短程高週轉或中長程），說明此刻主要叫車族群與建議方向。
-• 補給點：450m 內最近的公園、超商或加油站（含相對方位與距離，最多 2 處）。
+請嚴格遵守格式（共 4 行，每行開頭固定使用「• 」，所有點位僅附帶距離，不需方位描述，總長 110 至 150 字）：
+• 區域亮點：所在街道特色與 450m 內最值得參觀的地標、古蹟、廟宇、公園或自然景觀（含距離）。
+• 在地故事：僅依據上方「維基百科史料摘要」或真實地理脈絡說明歷史背景或街區演變（嚴禁編造未出現的年代、典故或店名；若無史料摘要則改述街區特色）。
+• 漫遊建議：結合目前時間、假日／平日與天氣降雨狀態，建議周邊公園、市場商圈或室內／騎樓散步方向。
+• 交通與補給：最近的捷運／台鐵／公車站與超商、加油站、醫院或公廁位置（含距離，最多 2 處，無資料則略過）。
 
 嚴格要求：
-1. 只講重點，嚴禁任何客套話、敬語或文史故事。
-2. 嚴禁捏造房價、即時塞車狀況、施工或宣稱某路段可合法臨停／無紅黃線。
-3. 禁止 Markdown 粗體（**）或 Emoji。
+1. 直接切入重點，嚴禁客套話、敬語、Markdown 粗體（**）或 Emoji。
 
 ${spatialSummary}`;
-}
-
-function parseDualChannelOutput(
-  rawText: string,
-  decision: DriverDecision
-): { voiceScript: string; screenScript: string } {
-  const cleaned = rawText.replace(/[*#`>_]/g, '').trim();
-  const voiceMatch = cleaned.match(/VOICE:\s*([\s\S]*?)(?=\n*SCREEN:|$)/i);
-  const screenMatch = cleaned.match(/SCREEN:\s*([\s\S]*)$/i);
-
-  const rawScreen = (screenMatch?.[1] ?? cleaned)
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line && !/^VOICE:/i.test(line))
-    .join('\n');
-
-  const rawVoice = (voiceMatch?.[1] ?? '')
-    .replace(/\r?\n+/g, ' ')
-    .trim();
-
-  const fallbackVoice =
-    rawScreen
-      .split(/\r?\n/)
-      .slice(0, 2)
-      .map((l) => l.replace(/^[•\-]\s*/, ''))
-      .join('。') || `${decision.actionLabel}。${decision.roadAdvice}`;
-
-  return {
-    voiceScript: rawVoice || fallbackVoice,
-    screenScript: rawScreen,
-  };
 }
 
 /**
- * 呼叫 Gemini Flash 模型產生計程車司機決策導覽（含螢幕詳報與語音快報雙軌輸出）。
+ * 呼叫 Gemini Flash 模型產生區域導遊條列式導覽內容。
  */
 export async function generateNarrationScript(
-  _mode: ExploreMode,
   env: SpatialEnvironmentData,
-  cluster: CommunityClusterResult
+  recentLandmarks: string[] = []
 ): Promise<NarrationResult> {
   const apiKey = process.env.EXPO_PUBLIC_GEMINI_API_KEY;
   if (!apiKey || apiKey === 'your_gemini_api_key_here') {
@@ -258,8 +141,8 @@ export async function generateNarrationScript(
   }
 
   const nowDate = new Date(env.sensor.timestamp);
-  const decision = evaluateDriverDecision(nowDate, env, cluster);
-  const prompt = buildDynamicPrompt(env, cluster, decision);
+  const guideContext = evaluateGuideContext(nowDate, env);
+  const prompt = buildGuidePrompt(env, guideContext, recentLandmarks);
   const models = SPATIAL_CONFIG.GEMINI_FALLBACK_MODELS;
   let json: {
     candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
@@ -278,7 +161,7 @@ export async function generateNarrationScript(
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
         generationConfig: {
           temperature: 0.4,
-          maxOutputTokens: env.sensor.isHighSpeed ? 140 : 480,
+          maxOutputTokens: 420,
         },
       }),
     });
@@ -291,7 +174,6 @@ export async function generateNarrationScript(
     const errText = await res.text().catch(() => '');
     lastError = `Gemini API 請求失敗 (${modelName}, HTTP ${res.status}): ${errText}`;
 
-    // 若模型已下線或新帳號不支援 (404)，自動嘗試下一個備援模型
     if (res.status !== 404) {
       throw new Error(lastError);
     }
@@ -305,32 +187,30 @@ export async function generateNarrationScript(
     json?.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
 
   if (!rawText.trim()) {
-    throw new Error('Gemini API 未回傳有效情報文字。');
+    throw new Error('Gemini API 未回傳有效導覽文字。');
   }
 
-  const { voiceScript, screenScript } = env.sensor.isHighSpeed
-    ? {
-        voiceScript: rawText.replace(/[*#`>_]/g, '').replace(/\s+/g, ' ').trim(),
-        screenScript: rawText.replace(/[*#`>_]/g, '').replace(/\s+/g, ' ').trim(),
-      }
-    : parseDualChannelOutput(rawText, decision);
+  const script = rawText
+    .replace(/[*#`>_]/g, '')
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .join('\n');
 
   const candidateNames = [
-    ...cluster.communities.slice(0, 3).map((c) => c.name),
-    ...env.hotspotPois.slice(0, 3).map((p) => p.name),
+    ...env.culturalPois.slice(0, 3).map((c) => c.name),
     ...env.wikiLandmarks.slice(0, 3).map((w) => w.title),
   ];
   const referencedLandmarks = candidateNames.filter(
-    (name) => name && screenScript.includes(name)
+    (name) => name && script.includes(name)
   );
   if (referencedLandmarks.length === 0 && candidateNames.length > 0) {
     referencedLandmarks.push(candidateNames[0]);
   }
 
   return {
-    script: screenScript,
-    voiceScript,
-    decision,
+    script,
+    guideContext,
     referencedLandmarks,
   };
 }

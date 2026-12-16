@@ -11,8 +11,6 @@ export const SPATIAL_CONFIG = {
   GEOFENCE_TASK_NAME: 'GEOVOICE_GEOFENCE_TASK',
 
   // 視線鎖定與周邊掃描半徑
-  COMMUNITY_LOCK_RADIUS_M: 250,
-  HIGH_SPEED_COMMUNITY_RADIUS_M: 450,
   NEARBY_SCAN_RADIUS_M: 450,
   DIRECTIONAL_HALF_ANGLE_DEG: 40, // ±40° 視線扇形
   GPS_ACCURACY_THRESHOLD_M: 25, // 誤差 > 25m 自動降級關閉視線過濾
@@ -55,9 +53,9 @@ export const SPATIAL_CONFIG = {
   ] as readonly string[],
   GEMINI_API_BASE_URL: 'https://generativelanguage.googleapis.com/v1beta/models',
 
-  // 社區資料庫 jsDelivr CDN 熱更新端點（可透過環境變數覆寫）
-  COMMUNITY_CDN_BASE_URL:
-    process.env.EXPO_PUBLIC_COMMUNITY_CDN_URL ||
+  // 離線文化景點與生活補給 CDN 熱更新端點（可透過環境變數覆寫）
+  DATA_CDN_BASE_URL:
+    process.env.EXPO_PUBLIC_DATA_CDN_URL ||
     'https://cdn.jsdelivr.net/gh/pchouse39/geo-voice@main/assets/data',
 
   // Deep Link 與通知常數
@@ -66,6 +64,7 @@ export const SPATIAL_CONFIG = {
   NOTIFICATION_CATEGORY_ID: 'GEOVOICE_LANDMARK_ALERT',
   NOTIFICATION_ACTION_PLAY_NOW: 'PLAY_NOW',
   ANDROID_NOTIFICATION_CHANNEL_ID: 'geovoice-geofence',
+  ANDROID_UPDATE_CHANNEL_ID: 'geovoice-data-update',
 } as const;
 
 export type ExploreMode = 'unified';

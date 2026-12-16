@@ -3,6 +3,7 @@ import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
 import { Platform } from 'react-native';
+import { findOfflineAttractions } from './localAttractionService';
 import { findOfflinePois } from './localPoiService';
 import { fetchWikiGeoSearch } from './locationService';
 import { SPATIAL_CONFIG } from './spatialConfig';
@@ -74,8 +75,8 @@ if (!TaskManager.isTaskDefined(SPATIAL_CONFIG.GEOFENCE_TASK_NAME)) {
 
         await Notifications.scheduleNotificationAsync({
           content: {
-            title: `載客熱區提醒：${landmarkTitle}`,
-            body: `已進入「${landmarkTitle}」150m 範圍，點擊立即播報周邊載客情報。`,
+            title: `區域導覽提醒：${landmarkTitle}`,
+            body: `您已接近「${landmarkTitle}」（150m 內），點擊立即收聽在地導覽。`,
             sound: true,
             priority: Notifications.AndroidNotificationPriority.MAX,
             categoryIdentifier: SPATIAL_CONFIG.NOTIFICATION_CATEGORY_ID,
@@ -150,22 +151,28 @@ export async function syncGeofencesForPosition(
       return 0;
     }
 
-    // 優先註冊 1.5km 內的軌道站與醫院作為司機熱區圍欄，不足 10 個再以維基百科地標補齊
-    const offlineHotspots = findOfflinePois(
+    // 優先註冊 1.5km 內的離線觀光文化景點與軌道車站，不足 10 個再以維基百科地標補齊
+    const offlineCultural = findOfflineAttractions(
       lat,
       lng,
       null,
       false,
       SPATIAL_CONFIG.GEOFENCE_SCAN_RADIUS_M
-    ).hotspotPois.filter(
-      (p) => p.category === 'transit' || p.category === 'hospital'
-    );
+    ).culturalPois;
+    const offlineTransit = findOfflinePois(
+      lat,
+      lng,
+      null,
+      false,
+      SPATIAL_CONFIG.GEOFENCE_SCAN_RADIUS_M
+    ).hotspotPois.filter((p) => p.category === 'transit');
 
+    const combinedPrioritized = [...offlineCultural, ...offlineTransit];
     const regions: Location.LocationRegion[] = [];
     const metaMap: LandmarkMetaMap = {};
     const addedNames = new Set<string>();
 
-    for (const hp of offlineHotspots) {
+    for (const hp of combinedPrioritized) {
       if (regions.length >= SPATIAL_CONFIG.GEOFENCE_MAX_LANDMARKS) break;
       if (addedNames.has(hp.name)) continue;
       addedNames.add(hp.name);

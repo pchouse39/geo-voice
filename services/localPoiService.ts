@@ -15,7 +15,16 @@ export interface CompactPoiRecord {
   lng: number;
 }
 
-const offlinePois = bundledPois as CompactPoiRecord[];
+let offlinePois: CompactPoiRecord[] =
+  bundledPois as CompactPoiRecord[];
+
+export function getOfflinePoiCount(): number {
+  return offlinePois.length;
+}
+
+export function setOfflinePois(records: CompactPoiRecord[]): void {
+  offlinePois = records;
+}
 
 /**
  * 從內建全台離線 POI 資料庫檢索 450m 內的超商、加油站、醫院與軌道站點。
