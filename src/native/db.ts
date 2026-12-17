@@ -2,6 +2,7 @@ import { Capacitor } from "@capacitor/core";
 import { CapacitorSQLite, SQLiteConnection, type SQLiteDBConnection } from "@capacitor-community/sqlite";
 import bundledTownships from "../../assets/data/tw_townships.json";
 import { bboxMarginDeg, haversineDistanceM } from "../geo.js";
+import { normalizeThemeMode } from "../theme.js";
 import type {
   AutoSyncMode,
   BookmarkRecord,
@@ -10,6 +11,7 @@ import type {
   DbRunResult,
   PlaceCategory,
   PlaceRecord,
+  ThemeMode,
   TownshipRecord,
 } from "../types.js";
 import { BUNDLED_DATA_VERSION } from "../version.js";
@@ -336,6 +338,9 @@ async function ensureSchemaAndDefaults(adapter: DbDatabase): Promise<void> {
   if (!(await getSetting(adapter, "auto_sync_mode"))) {
     await setSetting(adapter, "auto_sync_mode", "wifi");
   }
+  if (!(await getSetting(adapter, "theme_mode"))) {
+    await setSetting(adapter, "theme_mode", "auto");
+  }
 }
 
 /**
@@ -405,6 +410,11 @@ export async function getAutoSyncMode(db: DbDatabase): Promise<AutoSyncMode> {
   const val = await getSetting(db, "auto_sync_mode");
   if (val === "always" || val === "off" || val === "wifi") return val;
   return "wifi";
+}
+
+export async function getThemeMode(db: DbDatabase): Promise<ThemeMode> {
+  const val = await getSetting(db, "theme_mode");
+  return normalizeThemeMode(val);
 }
 
 export async function loadAllTownships(db: DbDatabase): Promise<TownshipRecord[]> {
@@ -632,13 +642,15 @@ export async function getDatabaseStats(db: DbDatabase): Promise<{
   bookmarkCount: number;
   dataVersion: string;
   autoSyncMode: AutoSyncMode;
+  themeMode: ThemeMode;
   lastSyncAt: string | null;
 }> {
-  const [catRes, bookmarks, ver, mode, lastSync] = await Promise.all([
+  const [catRes, bookmarks, ver, mode, theme, lastSync] = await Promise.all([
     db.query(`SELECT category, COUNT(*) AS total FROM places GROUP BY category`),
     listBookmarks(db),
     getSetting(db, "data_version"),
     getAutoSyncMode(db),
+    getThemeMode(db),
     getSetting(db, "last_auto_sync_at"),
   ]);
 
@@ -657,6 +669,7 @@ export async function getDatabaseStats(db: DbDatabase): Promise<{
     bookmarkCount: bookmarks.length,
     dataVersion: ver || BUNDLED_DATA_VERSION,
     autoSyncMode: mode,
+    themeMode: theme,
     lastSyncAt: lastSync,
   };
 }

@@ -4,6 +4,12 @@
 
 <!-- RELEASE_ENTRIES -->
 
+## [3.1.0] - 2026-12-17（日夜視覺風格切換功能）
+
+### 新增功能
+- **三段式日夜視覺風格切換**：新增 [src/theme.ts](src/theme.ts) 與 [tokens.css](public/css/tokens.css) `data-theme="light" / "dark"` 樣式覆寫，支援 `跟隨系統（自動）`、`日間亮色風格` 與 `夜間深色風格`；於「探索」控制列加入一鍵循環按鍵，並於「本機庫」同步配置下拉選單。
+- **零閃爍啟動載入**：設定持久化至 SQLite `app_settings`（`theme_mode`）並鏡像至 `localStorage`，由 [boot.js](public/js/boot.js) 於首次繪製前套用。
+
 ## [3.0.2] - 2026-12-17（更換活潑風格 App 圖示與啟動畫面）
 
 ### 視覺資產更新

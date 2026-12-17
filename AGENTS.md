@@ -15,6 +15,7 @@ This is a **100% standalone offline-first Android APK** (`GeoVoice` v3.0+) built
   - **Track 2 (Manual Local 3 km Overpass Refresh)**: User-triggered single-area query against public Overpass endpoints around current GPS coordinates, parsed by `parseOverpassElements` and merged atomically into `places`.
 - **Modular Frontend & CSP (`public/` + `src/`)**:
   - `src/state.ts` holds centralized runtime state across `src/views/explore_view.ts`, `src/views/search_view.ts`, `src/views/library_view.ts`, `src/views/place_card.ts`, and `src/app_controller.ts`.
+  - `src/theme.ts` and `public/js/boot.js` manage Day/Night theme modes (`auto` / `light` / `dark`), persisted in SQLite (`theme_mode`) and `localStorage` for zero-flash startup.
   - Maintain strict CSP (`script-src 'self'`): NO inline `<script>`, NO `onclick=` attributes, NO external chart/font CDNs; build DOM via `createElement` / `textContent`; backup paste modal uses native `<dialog closedby="any">`.
   - Bottom footer displays only `v<version>`. Speech is opt-in and auto-resets button state on `ttsFinished` events.
 - **Native Android Extensions (`android/app/src/main/java/com/geovoice/app/`)**:

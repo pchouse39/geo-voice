@@ -30,6 +30,7 @@ import { buildOfflineGuide, isTaiwanHolidayOrWeekend } from "../src/guide_engine
 import { exportBookmarksJson, importBookmarksJson } from "../src/native/backup.js";
 import {
   findNearbyPlaces,
+  getThemeMode,
   MemoryGeoDb,
   openOfflineDatabase,
   searchPlacesOffline,
@@ -38,6 +39,7 @@ import {
   upsertPlacesTransaction,
 } from "../src/native/db.js";
 import { syncLocalAreaOverpass, syncStaticDatabase } from "../src/native/updater.js";
+import { nextThemeMode, normalizeThemeMode, themeModeLabel } from "../src/theme.js";
 
 function seedMemoryDb(): MemoryGeoDb {
   const db = new MemoryGeoDb();
@@ -295,5 +297,13 @@ describe("GeoVoice Capacitor offline engine", () => {
     const webDb = await openOfflineDatabase();
     const webTownships = await webDb.query("SELECT * FROM townships");
     expect(webTownships.values?.length).toBe(135);
+
+    expect(normalizeThemeMode("invalid")).toBe("auto");
+    expect(nextThemeMode("auto")).toBe("light");
+    expect(nextThemeMode("light")).toBe("dark");
+    expect(nextThemeMode("dark")).toBe("auto");
+    expect(themeModeLabel("light")).toBe("日間");
+    await setSetting(db, "theme_mode", "dark");
+    expect(await getThemeMode(db)).toBe("dark");
   });
 });

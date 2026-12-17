@@ -4,8 +4,14 @@ import { findNearbyPlaces, setSetting } from "../native/db.js";
 import { getCurrentGpsPosition } from "../native/location.js";
 import { isOfflineSpeaking, speakOfflineText, stopOfflineSpeech } from "../native/tts.js";
 import type { AppRuntimeState } from "../state.js";
+import { themeModeLabel } from "../theme.js";
+import type { ThemeMode } from "../types.js";
 import { byId } from "./dom.js";
 import { createPlaceCardElement } from "./place_card.js";
+
+export function updateThemeButtonLabel(mode: ThemeMode): void {
+  byId<HTMLButtonElement>("btn-theme-toggle").textContent = themeModeLabel(mode);
+}
 
 export function setTtsButtonState(speaking: boolean, enabled: boolean): void {
   const ttsBtn = byId<HTMLButtonElement>("btn-tts-toggle");
@@ -129,7 +135,8 @@ export async function runExploreGps(
 export function initExploreView(
   state: AppRuntimeState,
   onTriggerLocalOverpass: () => Promise<void>,
-  onBookmarkChanged: () => void
+  onBookmarkChanged: () => void,
+  onCycleTheme: () => Promise<void>
 ): void {
   byId<HTMLButtonElement>("btn-explore-start").addEventListener("click", () => {
     runExploreGps(state, onBookmarkChanged);
@@ -163,5 +170,6 @@ export function initExploreView(
     }
   });
 
+  byId<HTMLButtonElement>("btn-theme-toggle").addEventListener("click", onCycleTheme);
   byId<HTMLButtonElement>("btn-local-overpass").addEventListener("click", onTriggerLocalOverpass);
 }

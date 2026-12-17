@@ -2,6 +2,7 @@ import type {
   BookmarkRecord,
   DbDatabase,
   PlaceCategory,
+  ThemeMode,
   TownshipRecord,
 } from "./types.js";
 import { listBookmarks } from "./native/db.js";
@@ -19,6 +20,7 @@ export interface AppRuntimeState {
   isSpeaking: boolean;
   isLocating: boolean;
   searchCategory: PlaceCategory | "all";
+  themeMode: ThemeMode;
   bookmarks: BookmarkRecord[];
   savedKeySet: Set<string>;
 }
@@ -38,6 +40,7 @@ export function createAppState(
     isSpeaking: false,
     isLocating: false,
     searchCategory: "all",
+    themeMode: "auto",
     bookmarks: [],
     savedKeySet: new Set<string>(),
   };

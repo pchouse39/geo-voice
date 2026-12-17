@@ -58,6 +58,7 @@ export interface GuideSummary {
 }
 
 export type AutoSyncMode = "wifi" | "always" | "off";
+export type ThemeMode = "auto" | "light" | "dark";
 
 export interface UpdateProgress {
   phase: "idle" | "checking" | "downloading" | "importing" | "updated" | "up_to_date" | "error";

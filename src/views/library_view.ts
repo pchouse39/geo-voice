@@ -3,7 +3,7 @@ import { exportBookmarksJson, importBookmarksJson, openExternalMap } from "../na
 import { getDatabaseStats, setSetting, toggleBookmark, updateBookmarkNote } from "../native/db.js";
 import { syncStaticDatabase } from "../native/updater.js";
 import { refreshBookmarksInState, type AppRuntimeState } from "../state.js";
-import type { AutoSyncMode, BookmarkRecord, UpdateProgress } from "../types.js";
+import type { AutoSyncMode, BookmarkRecord, ThemeMode, UpdateProgress } from "../types.js";
 import { byId, showToast } from "./dom.js";
 
 function renderBookmarkCards(
@@ -95,6 +95,7 @@ export async function renderLibraryView(
   byId<HTMLElement>("db-version-badge").textContent = `v${stats.dataVersion}`;
   byId<HTMLElement>("db-stats-text").textContent =
     `總計 ${stats.totalPlaces} 筆（文化 ${stats.byCategory.culture ?? 0}｜公園 ${stats.byCategory.park ?? 0}｜市場 ${stats.byCategory.market ?? 0}｜車站 ${stats.byCategory.transit ?? 0}｜超商 ${stats.byCategory.convenience ?? 0}｜加油 ${stats.byCategory.fuel ?? 0}｜醫院 ${stats.byCategory.hospital ?? 0}）`;
+  byId<HTMLSelectElement>("theme-mode-select").value = stats.themeMode;
   byId<HTMLSelectElement>("auto-sync-select").value = stats.autoSyncMode;
   const bookmarks = await refreshBookmarksInState(state);
   renderBookmarkCards(bookmarks, state, onBookmarkChanged);
@@ -104,11 +105,17 @@ export function initLibraryView(
   state: AppRuntimeState,
   onTriggerLocalOverpass: () => Promise<void>,
   onUpdateProgress: (p: UpdateProgress) => Promise<void>,
-  onBookmarkChanged: () => void
+  onBookmarkChanged: () => void,
+  onSelectTheme: (mode: ThemeMode) => Promise<void>
 ): void {
   byId<HTMLButtonElement>("btn-sync-local-lib").addEventListener("click", onTriggerLocalOverpass);
   byId<HTMLButtonElement>("btn-sync-static").addEventListener("click", async () => {
     await syncStaticDatabase(state.db, { manual: true, onProgress: onUpdateProgress });
+  });
+
+  byId<HTMLSelectElement>("theme-mode-select").addEventListener("change", async (ev) => {
+    const mode = (ev.target as HTMLSelectElement).value as ThemeMode;
+    await onSelectTheme(mode);
   });
 
   byId<HTMLSelectElement>("auto-sync-select").addEventListener("change", async (ev) => {

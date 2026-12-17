@@ -16,7 +16,7 @@
    - **方案 2（單區 3 km Overpass 即時補抓）**：現場可手動查詢當前 GPS 方圓 3 km 最新公開 OSM 景點與超商，即時匯入手機 SQLite。
 4. **個人備份與極簡系統體驗**：
    - 支援單機 JSON 匯出、檔案選取匯入及貼上 JSON 匯入（`<dialog closedby="any">` 對話框）（[src/native/backup.ts](src/native/backup.ts)）。
-   - 全站採用 `100% rem` 字級與 `prefers-color-scheme`，完整跟隨手機系統字體大小與日夜主題；底部僅顯示版本號，並附帶 Android 下拉快速設定磁貼（[GeoVoiceTileService.java](android/app/src/main/java/com/geovoice/app/GeoVoiceTileService.java)）。
+   - 全站採用 `100% rem` 字級，支援三段式日夜視覺風格切換（跟隨系統自動／日間亮色／夜間深色，於「探索」頁一鍵循環或「本機庫」下拉指定，同步寫入 SQLite 與 `localStorage` 防閃爍）（[src/theme.ts](src/theme.ts)）；底部僅顯示版本號，並附帶 Android 下拉快速設定磁貼（[GeoVoiceTileService.java](android/app/src/main/java/com/geovoice/app/GeoVoiceTileService.java)）。
 
 ## 專案目錄結構
 
@@ -42,6 +42,7 @@ GEO-VOICE/
 ├── src/
 │   ├── types.ts & version.ts             # 型別定義與同步版本常數
 │   ├── state.ts                          # 跨分頁集中式狀態管理
+│   ├── theme.ts                          # 日夜視覺風格切換（自動／日間／夜間）與持久化
 │   ├── geo.ts                            # Haversine 測距、buildPlaceKey 與離線鄉鎮比對
 │   ├── guide_engine.ts                   # 零 API Key 本地導覽規則引擎（含 2026–2027 假日）
 │   ├── app_controller.ts                 # 主流程編排器

@@ -1,14 +1,20 @@
 import { App as CapApp } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
-import { loadAllTownships, openOfflineDatabase } from "./native/db.js";
+import { getThemeMode, loadAllTownships, openOfflineDatabase, setSetting } from "./native/db.js";
 import { getCurrentGpsPosition } from "./native/location.js";
 import { onOfflineSpeechFinished } from "./native/tts.js";
 import { syncLocalAreaOverpass, syncStaticDatabase } from "./native/updater.js";
 import { createAppState, type AppTab } from "./state.js";
-import type { UpdateProgress } from "./types.js";
+import { applyThemeMode, nextThemeMode, themeModeLabel } from "./theme.js";
+import type { ThemeMode, UpdateProgress } from "./types.js";
 import { APP_VERSION } from "./version.js";
 import { byId, showToast } from "./views/dom.js";
-import { initExploreView, renderExploreView, setTtsButtonState } from "./views/explore_view.js";
+import {
+  initExploreView,
+  renderExploreView,
+  setTtsButtonState,
+  updateThemeButtonLabel,
+} from "./views/explore_view.js";
 import { initLibraryView, renderLibraryView } from "./views/library_view.js";
 import { initSearchView, renderSearchView } from "./views/search_view.js";
 
@@ -16,6 +22,19 @@ export async function bootstrapGeoVoiceApp(): Promise<void> {
   const db = await openOfflineDatabase();
   const townships = await loadAllTownships(db);
   const state = createAppState(db, townships);
+  state.themeMode = await getThemeMode(db);
+  applyThemeMode(state.themeMode);
+  updateThemeButtonLabel(state.themeMode);
+
+  const setThemeAndPersist = async (mode: ThemeMode) => {
+    state.themeMode = mode;
+    applyThemeMode(mode);
+    updateThemeButtonLabel(mode);
+    const selectEl = document.getElementById("theme-mode-select") as HTMLSelectElement | null;
+    if (selectEl) selectEl.value = mode;
+    await setSetting(state.db, "theme_mode", mode);
+    showToast(`視覺風格已切換為${themeModeLabel(mode)}`);
+  };
 
   byId<HTMLElement>("footer-version").textContent = `v${APP_VERSION}`;
 
@@ -57,9 +76,17 @@ export async function bootstrapGeoVoiceApp(): Promise<void> {
     );
   };
 
-  initExploreView(state, triggerLocalOverpass, syncVisibleCards);
+  initExploreView(state, triggerLocalOverpass, syncVisibleCards, async () => {
+    await setThemeAndPersist(nextThemeMode(state.themeMode));
+  });
   initSearchView(state, syncVisibleCards);
-  initLibraryView(state, triggerLocalOverpass, handleUpdateProgress, syncVisibleCards);
+  initLibraryView(
+    state,
+    triggerLocalOverpass,
+    handleUpdateProgress,
+    syncVisibleCards,
+    setThemeAndPersist
+  );
 
   await onOfflineSpeechFinished(() => {
     state.isSpeaking = false;

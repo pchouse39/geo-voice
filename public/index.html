@@ -30,6 +30,9 @@
             <button type="button" class="pill" data-radius="3000">3 km</button>
           </div>
           <div class="action-group">
+            <button type="button" class="pill" id="btn-theme-toggle" title="切換日夜視覺風格">
+              自動
+            </button>
             <button type="button" class="pill action-pill" id="btn-local-overpass">
               補抓本區
             </button>
@@ -93,6 +96,14 @@
             <span id="db-version-badge" class="tag-badge">v2026.12.16</span>
           </div>
           <p id="db-stats-text" class="muted-text">讀取統計中...</p>
+          <div class="sync-row">
+            <label for="theme-mode-select" class="field-label">日夜視覺風格</label>
+            <select id="theme-mode-select" class="select-input">
+              <option value="auto">跟隨系統（自動）</option>
+              <option value="light">日間亮色風格</option>
+              <option value="dark">夜間深色風格</option>
+            </select>
+          </div>
           <div class="sync-row">
             <label for="auto-sync-select" class="field-label">自動更新策略</label>
             <select id="auto-sync-select" class="select-input">
