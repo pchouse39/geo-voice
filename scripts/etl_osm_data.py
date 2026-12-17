@@ -95,10 +95,10 @@ def query_overpass(query: str, city_label: str, kind_label: str) -> Optional[Dic
 
 
 def classify_poi_tags(tags: Dict[str, str]) -> Tuple[Optional[str], str]:
-    """將 Overpass 生活補給與交通標籤歸類為 market / fuel / hospital / transit。"""
+    """將 Overpass 生活補給與交通標籤歸類為 convenience / fuel / hospital / transit。"""
     name = (tags.get("name") or tags.get("name:zh") or tags.get("brand") or "").strip()
     if tags.get("shop") == "convenience":
-        return "market", name or "便利商店"
+        return "convenience", name or "便利商店"
     if tags.get("amenity") == "fuel":
         return "fuel", name or "加油站"
     if tags.get("amenity") == "hospital":

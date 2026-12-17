@@ -65,6 +65,7 @@
             placeholder="離線搜尋全台景點、廟宇、公園、超商、車站..."
             autocomplete="off"
           />
+          <button id="btn-search-clear" class="pill hidden" type="button">清除</button>
           <button id="btn-search-gps" class="pill gps-pill" type="button">GPS 排序</button>
         </div>
 
@@ -121,13 +122,30 @@
               匯出 JSON 備份
             </button>
             <label class="btn-secondary file-label">
-              匯入備份
+              選取檔案匯入
               <input id="input-import-bookmarks" type="file" accept=".json,application/json" hidden />
             </label>
+            <button id="btn-import-paste" class="btn-secondary" type="button">
+              貼上 JSON 匯入
+            </button>
           </div>
           <div id="bookmark-list" class="place-list"></div>
         </section>
       </main>
+
+      <dialog id="import-dialog" class="modal-dialog" closedby="any">
+        <h3 class="card-title">貼上備份 JSON 內容</h3>
+        <textarea
+          id="import-json-textarea"
+          class="note-input dialog-textarea"
+          rows="7"
+          placeholder='{"app":"GeoVoice","bookmarks":[...]}'
+        ></textarea>
+        <div class="btn-row">
+          <button id="btn-import-cancel" class="btn-secondary" type="button">取消</button>
+          <button id="btn-import-confirm" class="btn-primary" type="button">確認匯入</button>
+        </div>
+      </dialog>
 
       <div id="global-toast" class="toast hidden"></div>
 

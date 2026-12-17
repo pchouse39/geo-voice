@@ -25,12 +25,13 @@ vi.mock("@capacitor-community/sqlite", () => ({
   SQLiteConnection: vi.fn(),
 }));
 
-import { haversineDistanceM, resolveOfflineTownship } from "../src/geo.js";
+import { buildPlaceKey, haversineDistanceM, resolveOfflineTownship } from "../src/geo.js";
 import { buildOfflineGuide, isTaiwanHolidayOrWeekend } from "../src/guide_engine.js";
 import { exportBookmarksJson, importBookmarksJson } from "../src/native/backup.js";
 import {
   findNearbyPlaces,
   MemoryGeoDb,
+  openOfflineDatabase,
   searchPlacesOffline,
   setSetting,
   toggleBookmark,
@@ -253,5 +254,46 @@ describe("GeoVoice Capacitor offline engine", () => {
     const track2 = await syncLocalAreaOverpass(db, 22.992, 120.204, 3000);
     expect(track2.phase).toBe("updated");
     expect(db.places.some((p) => p.name === "開基三官廟" && p.source === "overpass_local")).toBe(true);
+  });
+
+  it("handles multi-batch upsert (>80 rows), prefix ranking, toggle off, and invalid JSON errors", async () => {
+    const db = seedMemoryDb();
+    const bulk = Array.from({ length: 175 }, (_, i) => {
+      const lat = 23.0 + i * 0.0001;
+      const lng = 120.2;
+      const name = `批量景點_${i}`;
+      return {
+        place_key: buildPlaceKey("culture", lat, lng, name),
+        name,
+        category: "culture" as const,
+        city: "臺南市",
+        district: "中西區",
+        address: "",
+        summary: "",
+        lat,
+        lng,
+        source: "bulk_test",
+        updated_at: "2026-12-17T00:00:00Z",
+      };
+    });
+
+    const written = await upsertPlacesTransaction(db, bulk);
+    expect(written).toBe(175);
+    expect(db.places.length).toBe(179);
+
+    const toggledOn = await toggleBookmark(db, db.places[0]);
+    expect(toggledOn).toBe(true);
+    const toggledOff = await toggleBookmark(db, db.places[0]);
+    expect(toggledOff).toBe(false);
+    expect(db.bookmarks).toHaveLength(0);
+
+    await expect(importBookmarksJson(db, "{not-valid-json")).rejects.toThrow("JSON 格式無效");
+    await expect(importBookmarksJson(db, JSON.stringify({ bookmarks: [] }))).rejects.toThrow(
+      "找不到有效的收藏資料"
+    );
+
+    const webDb = await openOfflineDatabase();
+    const webTownships = await webDb.query("SELECT * FROM townships");
+    expect(webTownships.values?.length).toBe(135);
   });
 });

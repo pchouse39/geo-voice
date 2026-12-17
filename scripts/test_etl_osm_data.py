@@ -55,11 +55,11 @@ class TestClassifyPoiTags(unittest.TestCase):
     def test_classifies_convenience_fuel_hospital_and_transit(self):
         self.assertEqual(
             etl_osm_data.classify_poi_tags({"shop": "convenience", "brand": "7-ELEVEN"}),
-            ("market", "7-ELEVEN"),
+            ("convenience", "7-ELEVEN"),
         )
         self.assertEqual(
             etl_osm_data.classify_poi_tags({"shop": "convenience"}),
-            ("market", "便利商店"),
+            ("convenience", "便利商店"),
         )
         self.assertEqual(
             etl_osm_data.classify_poi_tags({"amenity": "fuel"}),
@@ -109,8 +109,10 @@ class TestBuildOfflineDb(unittest.TestCase):
         ]
         city, dist = build_offline_db.resolve_nearest_township(22.9974, 120.2025, townships)
         self.assertEqual((city, dist), ("臺南市", "中西區"))
-        self.assertEqual(build_offline_db.normalize_poi_category("market", "7-ELEVEN"), "convenience")
-        self.assertEqual(build_offline_db.normalize_poi_category("transit", "台南車站"), "transit")
+        self.assertEqual(
+            build_offline_db.build_place_key("convenience", 22.99741, 120.20254, "7-ELEVEN"),
+            "convenience|22.9974|120.2025|7-ELEVEN",
+        )
 
 
 if __name__ == "__main__":

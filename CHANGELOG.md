@@ -4,6 +4,13 @@
 
 <!-- RELEASE_ENTRIES -->
 
+## [3.0.1] - 2026-12-17（架構重構：SQLite 批次寫入、TTS 狀態閉環與視圖模組化）
+
+### 重構與效能優化
+- **多列批次 SQLite 寫入與防呆**：`upsertPlacesTransaction()` 改採每批 80 筆多列參數化寫入，大幅減少跨 Capacitor Bridge 往返；`openOfflineDatabase()` 新增空庫自動補複製防護，`toggleBookmark()` 改採單列存在檢查，並補上 `(category, lat, lng)` 複合索引與前綴相關度排序。
+- **Android 原生 TTS 結束事件閉環**：[NativeTtsPlugin.java](android/app/src/main/java/com/geovoice/app/NativeTtsPlugin.java) 與 [src/native/tts.ts](src/native/tts.ts) 新增 `ttsFinished` 事件監聽，播畢時自動還原按鈕狀態。
+- **前端視圖拆分與標準分類統一**：將 `app_controller.ts` 拆分為 [src/state.ts](src/state.ts) 與 `src/views/`（`explore_view`、`search_view`、`library_view`、`place_card`），跨分頁同步收藏狀態；統一便利商店分類為 `convenience` 並共用 `buildPlaceKey()`；搜尋頁加入一鍵清除按鈕，備份匯入新增 `<dialog closedby="any">` 貼上 JSON 對話框。
+
 ## [3.0.0] - 2026-12-17（Capacitor ＋ 預載 SQLite ＋ 原生 TTS 零雲端大重構）
 
 ### 架構全面重構

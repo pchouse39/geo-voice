@@ -32,11 +32,19 @@ public class NativeTtsPlugin extends Plugin implements TextToSpeech.OnInitListen
             @Override
             public void onDone(String utteranceId) {
                 abandonAudioFocus();
+                JSObject payload = new JSObject();
+                payload.put("utteranceId", utteranceId);
+                payload.put("error", false);
+                notifyListeners("ttsFinished", payload);
             }
 
             @Override
             public void onError(String utteranceId) {
                 abandonAudioFocus();
+                JSObject payload = new JSObject();
+                payload.put("utteranceId", utteranceId);
+                payload.put("error", true);
+                notifyListeners("ttsFinished", payload);
             }
         });
     }
@@ -111,6 +119,10 @@ public class NativeTtsPlugin extends Plugin implements TextToSpeech.OnInitListen
             tts.stop();
         }
         abandonAudioFocus();
+        JSObject payload = new JSObject();
+        payload.put("stopped", true);
+        notifyListeners("ttsFinished", payload);
+
         JSObject ret = new JSObject();
         ret.put("stopped", true);
         call.resolve(ret);

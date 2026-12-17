@@ -47,14 +47,8 @@ def resolve_nearest_township(
     return best_city, best_dist
 
 
-def normalize_poi_category(raw_cat: str, name: str) -> str:
-    if raw_cat == "market":
-        return "convenience"
-    if raw_cat in ("fuel", "hospital", "transit", "culture", "park"):
-        return raw_cat
-    if "便利" in name or "7-ELEVEN" in name or "全家" in name:
-        return "convenience"
-    return raw_cat
+def build_place_key(cat: str, lat: float, lng: float, name: str) -> str:
+    return f"{cat}|{round(lat, 4)}|{round(lng, 4)}|{name}"
 
 
 def build_sqlite_db(out_path: Path = OUT_DB_PATH) -> Dict[str, int]:
@@ -142,7 +136,7 @@ def build_sqlite_db(out_path: Path = OUT_DB_PATH) -> Dict[str, int]:
             lng = round(float(item["lng"]), 5)
             if not name:
                 continue
-            pkey = f"{cat}|{round(lat, 4)}|{round(lng, 4)}|{name}"
+            pkey = build_place_key(cat, lat, lng, name)
             if pkey in seen_keys:
                 continue
             seen_keys.add(pkey)
@@ -151,12 +145,13 @@ def build_sqlite_db(out_path: Path = OUT_DB_PATH) -> Dict[str, int]:
 
         for item in pois:
             name = str(item.get("n", "")).strip()
-            cat = normalize_poi_category(str(item.get("c", "convenience")).strip(), name)
+            raw_cat = str(item.get("c", "convenience")).strip()
+            cat = "convenience" if raw_cat == "market" else raw_cat
             lat = round(float(item["lat"]), 5)
             lng = round(float(item["lng"]), 5)
             if not name:
                 continue
-            pkey = f"{cat}|{round(lat, 4)}|{round(lng, 4)}|{name}"
+            pkey = build_place_key(cat, lat, lng, name)
             if pkey in seen_keys:
                 continue
             seen_keys.add(pkey)
@@ -185,6 +180,7 @@ def build_sqlite_db(out_path: Path = OUT_DB_PATH) -> Dict[str, int]:
             """
             CREATE INDEX idx_places_lat_lng ON places(lat, lng);
             CREATE INDEX idx_places_category ON places(category);
+            CREATE INDEX idx_places_cat_lat_lng ON places(category, lat, lng);
             CREATE INDEX idx_places_name ON places(name);
             CREATE INDEX idx_places_city_district ON places(city, district);
             """

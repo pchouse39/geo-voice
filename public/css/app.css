@@ -430,3 +430,30 @@ body {
 .hidden {
   display: none !important;
 }
+
+.modal-dialog {
+  width: min(92vw, 30rem);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--card);
+  color: var(--text);
+  padding: 1rem;
+  overscroll-behavior: contain;
+}
+
+.modal-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.modal-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.dialog-textarea {
+  min-height: 8rem;
+  resize: vertical;
+  font-family: monospace;
+  font-size: 0.82rem;
+}

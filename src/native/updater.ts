@@ -1,7 +1,7 @@
 import { Capacitor, CapacitorHttp } from "@capacitor/core";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import { Network } from "@capacitor/network";
-import { resolveOfflineTownship } from "../geo.js";
+import { buildPlaceKey, resolveOfflineTownship } from "../geo.js";
 import type {
   DataManifest,
   DbDatabase,
@@ -134,7 +134,7 @@ function toPlaceRows(
   items: CompactRecord[],
   townships: TownshipRecord[],
   source: string,
-  mapMarketToConvenience: boolean,
+  legacyPoiFeed: boolean,
   updatedAt: string
 ): Omit<PlaceRecord, "id" | "distanceM">[] {
   const rows: Omit<PlaceRecord, "id" | "distanceM">[] = [];
@@ -143,15 +143,14 @@ function toPlaceRows(
     if (!name || typeof item.lat !== "number" || typeof item.lng !== "number") continue;
     const rawCat = String(item.c || "culture");
     const cat: PlaceCategory =
-      mapMarketToConvenience && rawCat === "market"
+      legacyPoiFeed && rawCat === "market"
         ? "convenience"
         : (rawCat as PlaceCategory);
     const lat = Number(item.lat.toFixed(5));
     const lng = Number(item.lng.toFixed(5));
-    const key = `${cat}|${lat.toFixed(4)}|${lng.toFixed(4)}|${name}`;
     const resolved = resolveOfflineTownship(lat, lng, townships);
     rows.push({
-      place_key: key,
+      place_key: buildPlaceKey(cat, lat, lng, name),
       name,
       category: cat,
       city: resolved?.city ?? "",
@@ -290,6 +289,79 @@ interface OverpassElement {
   tags?: Record<string, string>;
 }
 
+function classifyOverpassElement(tags: Record<string, string>): PlaceCategory | null {
+  if (
+    tags.historic ||
+    tags.tourism ||
+    tags.amenity === "place_of_worship" ||
+    tags.amenity === "arts_centre" ||
+    tags.amenity === "theatre"
+  ) {
+    return "culture";
+  }
+  if (tags.leisure === "park") return "park";
+  if (tags.amenity === "marketplace") return "market";
+  if (tags.railway || tags.station) return "transit";
+  if (tags.amenity === "hospital") return "hospital";
+  if (tags.amenity === "fuel") return "fuel";
+  if (tags.shop === "convenience") return "convenience";
+  return null;
+}
+
+function parseOverpassElements(
+  elements: OverpassElement[],
+  townships: TownshipRecord[],
+  updatedAt: string
+): Omit<PlaceRecord, "id" | "distanceM">[] {
+  const rows: Omit<PlaceRecord, "id" | "distanceM">[] = [];
+  const seenKeys = new Set<string>();
+
+  for (const el of elements) {
+    const tags = el.tags ?? {};
+    const elLat = el.lat ?? el.center?.lat;
+    const elLng = el.lon ?? el.center?.lon;
+    if (typeof elLat !== "number" || typeof elLng !== "number") continue;
+
+    const category = classifyOverpassElement(tags);
+    if (!category) continue;
+
+    const fallbackName =
+      category === "convenience"
+        ? "便利商店"
+        : category === "fuel"
+          ? "加油站"
+          : category === "hospital"
+            ? "醫院"
+            : "";
+    const name = (tags.name || tags["name:zh"] || tags.brand || fallbackName).trim();
+    if (!name) continue;
+
+    const rLat = Number(elLat.toFixed(5));
+    const rLng = Number(elLng.toFixed(5));
+    const placeKey = buildPlaceKey(category, rLat, rLng, name);
+    if (seenKeys.has(placeKey)) continue;
+    seenKeys.add(placeKey);
+
+    const township = resolveOfflineTownship(rLat, rLng, townships);
+    const addrParts = [tags["addr:street"], tags["addr:housenumber"]].filter(Boolean);
+    rows.push({
+      place_key: placeKey,
+      name,
+      category,
+      city: township?.city ?? "",
+      district: township?.district ?? "",
+      address: addrParts.join(""),
+      summary: tags.description || tags.wikipedia || "",
+      lat: rLat,
+      lng: rLng,
+      source: "overpass_local",
+      updated_at: updatedAt,
+    });
+  }
+
+  return rows;
+}
+
 /**
  * 方案 2：有網路時，直接以目前 GPS 向公開 Overpass 節點手動補抓方圓 3 km 最新文化景點與補給寫回手機 SQLite。
  */
@@ -346,73 +418,7 @@ out center;`.trim();
   }
 
   const townships = await loadAllTownships(db);
-  const nowIso = new Date().toISOString();
-  const rows: Omit<PlaceRecord, "id" | "distanceM">[] = [];
-  const seenKeys = new Set<string>();
-
-  for (const el of payload.elements) {
-    const tags = el.tags ?? {};
-    const elLat = el.lat ?? el.center?.lat;
-    const elLng = el.lon ?? el.center?.lon;
-    if (typeof elLat !== "number" || typeof elLng !== "number") continue;
-
-    let category: PlaceCategory | null = null;
-    if (
-      tags.historic ||
-      tags.tourism ||
-      tags.amenity === "place_of_worship" ||
-      tags.amenity === "arts_centre" ||
-      tags.amenity === "theatre"
-    ) {
-      category = "culture";
-    } else if (tags.leisure === "park") {
-      category = "park";
-    } else if (tags.amenity === "marketplace") {
-      category = "market";
-    } else if (tags.railway || tags.station) {
-      category = "transit";
-    } else if (tags.amenity === "hospital") {
-      category = "hospital";
-    } else if (tags.amenity === "fuel") {
-      category = "fuel";
-    } else if (tags.shop === "convenience") {
-      category = "convenience";
-    }
-    if (!category) continue;
-
-    const fallbackName =
-      category === "convenience"
-        ? "便利商店"
-        : category === "fuel"
-          ? "加油站"
-          : category === "hospital"
-            ? "醫院"
-            : "";
-    const name = (tags.name || tags["name:zh"] || tags.brand || fallbackName).trim();
-    if (!name) continue;
-
-    const rLat = Number(elLat.toFixed(5));
-    const rLng = Number(elLng.toFixed(5));
-    const placeKey = `${category}|${rLat.toFixed(4)}|${rLng.toFixed(4)}|${name}`;
-    if (seenKeys.has(placeKey)) continue;
-    seenKeys.add(placeKey);
-
-    const township = resolveOfflineTownship(rLat, rLng, townships);
-    const addrParts = [tags["addr:street"], tags["addr:housenumber"]].filter(Boolean);
-    rows.push({
-      place_key: placeKey,
-      name,
-      category,
-      city: township?.city ?? "",
-      district: township?.district ?? "",
-      address: addrParts.join(""),
-      summary: tags.description || tags.wikipedia || "",
-      lat: rLat,
-      lng: rLng,
-      source: "overpass_local",
-      updated_at: nowIso,
-    });
-  }
+  const rows = parseOverpassElements(payload.elements, townships, new Date().toISOString());
 
   emit({
     phase: "importing",

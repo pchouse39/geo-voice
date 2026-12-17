@@ -56,3 +56,12 @@ const CATEGORY_LABELS: Record<PlaceCategory, string> = {
 export function categoryLabel(category: PlaceCategory): string {
   return CATEGORY_LABELS[category] ?? "生活補給";
 }
+
+export function buildPlaceKey(
+  category: PlaceCategory,
+  lat: number,
+  lng: number,
+  name: string
+): string {
+  return `${category}|${Number(lat).toFixed(4)}|${Number(lng).toFixed(4)}|${name.trim()}`;
+}

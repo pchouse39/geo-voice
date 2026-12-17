@@ -1,5 +1,6 @@
 import { Capacitor } from "@capacitor/core";
 import { CapacitorSQLite, SQLiteConnection, type SQLiteDBConnection } from "@capacitor-community/sqlite";
+import bundledTownships from "../../assets/data/tw_townships.json";
 import { bboxMarginDeg, haversineDistanceM } from "../geo.js";
 import type {
   AutoSyncMode,
@@ -14,6 +15,7 @@ import type {
 import { BUNDLED_DATA_VERSION } from "../version.js";
 
 export const DB_NAME = "geovoice_offline";
+const UPSERT_BATCH_SIZE = 80; // 80 * 11 = 880 params (< SQLite 999 limit)
 
 export const SCHEMA_STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS places (
@@ -32,6 +34,7 @@ export const SCHEMA_STATEMENTS = [
   )`,
   `CREATE INDEX IF NOT EXISTS idx_places_lat_lng ON places(lat, lng)`,
   `CREATE INDEX IF NOT EXISTS idx_places_category ON places(category)`,
+  `CREATE INDEX IF NOT EXISTS idx_places_cat_lat_lng ON places(category, lat, lng)`,
   `CREATE INDEX IF NOT EXISTS idx_places_name ON places(name)`,
   `CREATE INDEX IF NOT EXISTS idx_places_city_district ON places(city, district)`,
   `CREATE TABLE IF NOT EXISTS townships (
@@ -80,7 +83,7 @@ class CapacitorDbAdapter implements DbDatabase {
 }
 
 /**
- * 供瀏覽器預覽與 Vitest 單元測試使用之記憶體資料庫替身（模擬 SQLite 核心查詢語法）。
+ * 供瀏覽器預覽與 Vitest 單元測試使用之記憶體資料庫替身（支援批次寫入與單列檢索）。
  */
 export class MemoryGeoDb implements DbDatabase {
   public places: PlaceRecord[] = [];
@@ -96,37 +99,40 @@ export class MemoryGeoDb implements DbDatabase {
   async run(sql: string, values: unknown[] = []): Promise<DbRunResult> {
     const upper = sql.trim().toUpperCase();
     if (upper.startsWith("INSERT OR REPLACE INTO PLACES") || upper.startsWith("INSERT INTO PLACES")) {
-      const [
-        place_key,
-        name,
-        category,
-        city,
-        district,
-        address,
-        summary,
-        lat,
-        lng,
-        source,
-        updated_at,
-      ] = values as [string, string, PlaceCategory, string, string, string, string, number, number, string, string];
-      const existingIdx = this.places.findIndex((p) => p.place_key === place_key);
-      const rec: PlaceRecord = {
-        id: existingIdx >= 0 ? this.places[existingIdx].id : this.nextId++,
-        place_key,
-        name,
-        category,
-        city,
-        district,
-        address,
-        summary,
-        lat: Number(lat),
-        lng: Number(lng),
-        source,
-        updated_at,
-      };
-      if (existingIdx >= 0) this.places[existingIdx] = rec;
-      else this.places.push(rec);
-      return { changes: { changes: 1, lastId: rec.id } };
+      let count = 0;
+      for (let i = 0; i + 10 < values.length; i += 11) {
+        const place_key = String(values[i]);
+        const name = String(values[i + 1]);
+        const category = String(values[i + 2]) as PlaceCategory;
+        const city = String(values[i + 3]);
+        const district = String(values[i + 4]);
+        const address = String(values[i + 5]);
+        const summary = String(values[i + 6]);
+        const lat = Number(values[i + 7]);
+        const lng = Number(values[i + 8]);
+        const source = String(values[i + 9]);
+        const updated_at = String(values[i + 10]);
+
+        const existingIdx = this.places.findIndex((p) => p.place_key === place_key);
+        const rec: PlaceRecord = {
+          id: existingIdx >= 0 ? this.places[existingIdx].id : this.nextId++,
+          place_key,
+          name,
+          category,
+          city,
+          district,
+          address,
+          summary,
+          lat,
+          lng,
+          source,
+          updated_at,
+        };
+        if (existingIdx >= 0) this.places[existingIdx] = rec;
+        else this.places.push(rec);
+        count += 1;
+      }
+      return { changes: { changes: count } };
     }
 
     if (upper.startsWith("INSERT INTO TOWNSHIPS")) {
@@ -214,10 +220,18 @@ export class MemoryGeoDb implements DbDatabase {
     }
 
     if (upper.includes("FROM USER_BOOKMARKS")) {
+      if (upper.includes("WHERE PLACE_KEY = ?")) {
+        const hit = this.bookmarks.some((b) => b.place_key === String(values[0]));
+        return { values: hit ? [{ hit: 1 }] : [] };
+      }
       const sorted = [...this.bookmarks].sort((a, b) =>
         b.created_at.localeCompare(a.created_at)
       );
       return { values: sorted.map((b) => ({ ...b })) };
+    }
+
+    if (upper.includes("COUNT(*) AS CNT FROM PLACES")) {
+      return { values: [{ cnt: this.places.length }] };
     }
 
     if (upper.includes("COUNT(*) AS TOTAL") && upper.includes("FROM PLACES")) {
@@ -244,8 +258,10 @@ export class MemoryGeoDb implements DbDatabase {
         );
       }
 
+      let prefixPattern = "";
       if (upper.includes("NAME LIKE ?")) {
         const pattern = String(values[argIdx]).replace(/%/g, "").toLowerCase();
+        prefixPattern = pattern;
         argIdx += 4;
         filtered = filtered.filter(
           (p) =>
@@ -266,15 +282,32 @@ export class MemoryGeoDb implements DbDatabase {
         filtered = filtered.filter((p) => p.city === city);
       }
 
-      if (upper.includes("ORDER BY ((LAT - ?)")) {
-        const refLat = Number(values[argIdx++]);
+      const hasPrefixRank = upper.includes("CASE WHEN NAME LIKE ?");
+      let refLat: number | null = null;
+      let refLng: number | null = null;
+      if (hasPrefixRank) {
+        argIdx += 1; // skip prefix param
+      }
+      if (upper.includes("(LAT - ?) * (LAT - ?)")) {
+        refLat = Number(values[argIdx++]);
         argIdx++;
-        const refLng = Number(values[argIdx++]);
+        refLng = Number(values[argIdx++]);
         argIdx++;
+      }
+
+      if (hasPrefixRank || refLat !== null) {
         filtered.sort((a, b) => {
-          const da = (a.lat - refLat) ** 2 + (a.lng - refLng) ** 2;
-          const db = (b.lat - refLat) ** 2 + (b.lng - refLng) ** 2;
-          return da - db;
+          if (hasPrefixRank && prefixPattern) {
+            const pa = a.name.toLowerCase().startsWith(prefixPattern) ? 0 : 1;
+            const pb = b.name.toLowerCase().startsWith(prefixPattern) ? 0 : 1;
+            if (pa !== pb) return pa - pb;
+          }
+          if (refLat !== null && refLng !== null) {
+            const da = (a.lat - refLat) ** 2 + (a.lng - refLng) ** 2;
+            const db = (b.lat - refLat) ** 2 + (b.lng - refLng) ** 2;
+            return da - db;
+          }
+          return 0;
         });
       }
 
@@ -293,14 +326,27 @@ export class MemoryGeoDb implements DbDatabase {
 
 let cachedDb: DbDatabase | null = null;
 
+async function ensureSchemaAndDefaults(adapter: DbDatabase): Promise<void> {
+  for (const stmt of SCHEMA_STATEMENTS) {
+    await adapter.execute(stmt);
+  }
+  if (!(await getSetting(adapter, "data_version"))) {
+    await setSetting(adapter, "data_version", BUNDLED_DATA_VERSION);
+  }
+  if (!(await getSetting(adapter, "auto_sync_mode"))) {
+    await setSetting(adapter, "auto_sync_mode", "wifi");
+  }
+}
+
 /**
- * 開啟手機端預載 SQLite 資料庫；非原生環境則回傳記憶體資料庫。
+ * 開啟手機端預載 SQLite 資料庫（若 places 意外空白且無收藏紀錄時自動補複製）；非原生環境使用記憶體資料庫。
  */
 export async function openOfflineDatabase(): Promise<DbDatabase> {
   if (cachedDb) return cachedDb;
 
   if (!Capacitor.isNativePlatform()) {
     const mem = new MemoryGeoDb();
+    mem.townships = (bundledTownships as TownshipRecord[]).map((t) => ({ ...t }));
     await setSetting(mem, "data_version", BUNDLED_DATA_VERSION);
     await setSetting(mem, "auto_sync_mode", "wifi");
     cachedDb = mem;
@@ -314,24 +360,28 @@ export async function openOfflineDatabase(): Promise<DbDatabase> {
   }
 
   const hasConn = await sqlite.isConnection(DB_NAME, false);
-  const conn = hasConn.result
+  let conn = hasConn.result
     ? await sqlite.retrieveConnection(DB_NAME, false)
     : await sqlite.createConnection(DB_NAME, false, "no-encryption", 1, false);
 
   await conn.open();
-  const adapter = new CapacitorDbAdapter(conn);
+  let adapter = new CapacitorDbAdapter(conn);
+  await ensureSchemaAndDefaults(adapter);
 
-  for (const stmt of SCHEMA_STATEMENTS) {
-    await adapter.execute(stmt);
-  }
-
-  const ver = await getSetting(adapter, "data_version");
-  if (!ver) {
-    await setSetting(adapter, "data_version", BUNDLED_DATA_VERSION);
-  }
-  const syncMode = await getSetting(adapter, "auto_sync_mode");
-  if (!syncMode) {
-    await setSetting(adapter, "auto_sync_mode", "wifi");
+  const countRes = await adapter.query(`SELECT COUNT(*) AS cnt FROM places`);
+  const placeCnt = Number(countRes.values?.[0]?.cnt ?? 0);
+  if (placeCnt === 0) {
+    const bmRes = await adapter.query(`SELECT COUNT(*) AS cnt FROM user_bookmarks`);
+    const bmCnt = Number(bmRes.values?.[0]?.cnt ?? 0);
+    if (bmCnt === 0) {
+      await conn.close();
+      await sqlite.closeConnection(DB_NAME, false).catch(() => undefined);
+      await sqlite.copyFromAssets(true).catch(() => undefined);
+      conn = await sqlite.createConnection(DB_NAME, false, "no-encryption", 1, false);
+      await conn.open();
+      adapter = new CapacitorDbAdapter(conn);
+      await ensureSchemaAndDefaults(adapter);
+    }
   }
 
   cachedDb = adapter;
@@ -438,9 +488,17 @@ export async function searchPlacesOffline(
              FROM places
              WHERE ${clauses.join(" AND ")}`;
 
+  const orderClauses: string[] = [];
+  if (keyword) {
+    orderClauses.push(`CASE WHEN name LIKE ? THEN 0 ELSE 1 END ASC`);
+    params.push(`${keyword}%`);
+  }
   if (hasCoords) {
-    sql += ` ORDER BY ((lat - ?) * (lat - ?) + (lng - ?) * (lng - ?)) ASC`;
+    orderClauses.push(`((lat - ?) * (lat - ?) + (lng - ?) * (lng - ?)) ASC`);
     params.push(opts.lat, opts.lat, opts.lng, opts.lng);
+  }
+  if (orderClauses.length > 0) {
+    sql += ` ORDER BY ${orderClauses.join(", ")}`;
   }
   sql += ` LIMIT ?`;
   params.push(limit);
@@ -452,6 +510,7 @@ export async function searchPlacesOffline(
     return rows.map((r) => ({ ...r, lat: Number(r.lat), lng: Number(r.lng) }));
   }
 
+  const kwLower = keyword.toLowerCase();
   const withDist = rows.map((r) => ({
     ...r,
     lat: Number(r.lat),
@@ -460,12 +519,19 @@ export async function searchPlacesOffline(
       haversineDistanceM(opts.lat!, opts.lng!, Number(r.lat), Number(r.lng))
     ),
   }));
-  withDist.sort((a, b) => (a.distanceM ?? 0) - (b.distanceM ?? 0));
+  withDist.sort((a, b) => {
+    if (kwLower) {
+      const pa = a.name.toLowerCase().startsWith(kwLower) ? 0 : 1;
+      const pb = b.name.toLowerCase().startsWith(kwLower) ? 0 : 1;
+      if (pa !== pb) return pa - pb;
+    }
+    return (a.distanceM ?? 0) - (b.distanceM ?? 0);
+  });
   return withDist;
 }
 
 /**
- * 原子性批次寫入圖資（嚴格保留 user_bookmarks 與個人筆記不受影響）。
+ * 分批多列原子寫入圖資（每批 80 筆以降低跨橋往返次數，並完整保留 user_bookmarks）。
  */
 export async function upsertPlacesTransaction(
   db: DbDatabase,
@@ -476,12 +542,12 @@ export async function upsertPlacesTransaction(
   await db.execute("BEGIN TRANSACTION");
   let written = 0;
   try {
-    for (const r of records) {
-      await db.run(
-        `INSERT OR REPLACE INTO places
-         (place_key, name, category, city, district, address, summary, lat, lng, source, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
+    for (let i = 0; i < records.length; i += UPSERT_BATCH_SIZE) {
+      const chunk = records.slice(i, i + UPSERT_BATCH_SIZE);
+      const placeholders = chunk.map(() => "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").join(", ");
+      const values: unknown[] = [];
+      for (const r of chunk) {
+        values.push(
           r.place_key,
           r.name,
           r.category,
@@ -492,10 +558,16 @@ export async function upsertPlacesTransaction(
           r.lat,
           r.lng,
           r.source,
-          r.updated_at,
-        ]
+          r.updated_at
+        );
+      }
+      await db.run(
+        `INSERT OR REPLACE INTO places
+         (place_key, name, category, city, district, address, summary, lat, lng, source, updated_at)
+         VALUES ${placeholders}`,
+        values
       );
-      written += 1;
+      written += chunk.length;
     }
     await db.execute("COMMIT");
   } catch (err) {
@@ -509,11 +581,11 @@ export async function toggleBookmark(
   db: DbDatabase,
   place: PlaceRecord
 ): Promise<boolean> {
-  const existing = await db.query(`SELECT place_key FROM user_bookmarks`);
-  const isSaved = (existing.values ?? []).some(
-    (r) => String(r.place_key) === place.place_key
+  const existing = await db.query(
+    `SELECT 1 AS hit FROM user_bookmarks WHERE place_key = ? LIMIT 1`,
+    [place.place_key]
   );
-  if (isSaved) {
+  if ((existing.values?.length ?? 0) > 0) {
     await db.run(`DELETE FROM user_bookmarks WHERE place_key = ?`, [place.place_key]);
     return false;
   }

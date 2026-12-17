@@ -51,9 +51,16 @@ export async function importBookmarksJson(
   db: DbDatabase,
   rawJson: string
 ): Promise<number> {
-  const parsed = JSON.parse(rawJson) as Partial<UserBackupPayload>;
+  let parsed: Partial<UserBackupPayload>;
+  try {
+    parsed = JSON.parse(rawJson) as Partial<UserBackupPayload>;
+  } catch {
+    throw new Error("備份檔 JSON 格式無效");
+  }
   const list = Array.isArray(parsed?.bookmarks) ? parsed.bookmarks : [];
-  if (!list.length) return 0;
+  if (!list.length) {
+    throw new Error("備份檔中找不到有效的收藏資料");
+  }
 
   let imported = 0;
   await db.execute("BEGIN TRANSACTION");
@@ -91,5 +98,9 @@ export function openExternalMap(place: Pick<PlaceRecord, "lat" | "lng" | "name">
   if (typeof window === "undefined") return;
   const q = encodeURIComponent(place.name);
   const geoUri = `geo:${place.lat},${place.lng}?q=${place.lat},${place.lng}(${q})`;
-  window.open(geoUri, "_system");
+  if (Capacitor.isNativePlatform()) {
+    window.location.href = geoUri;
+    return;
+  }
+  window.open(geoUri, "_blank", "noopener");
 }
