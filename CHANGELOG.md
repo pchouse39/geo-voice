@@ -4,6 +4,11 @@
 
 <!-- RELEASE_ENTRIES -->
 
+## [3.0.2] - 2026-12-17（更換活潑風格 App 圖示與啟動畫面）
+
+### 視覺資產更新
+- **新版圖示設計**：於 [assets/icon.png](assets/icon.png) 與 `android/app/src/main/res/mipmap-*` 全面更換為立體圓潤風格之地圖定位角色圖示（天藍漸層底搭配亮橘耳機、聲波、星芒與指南針元素），同步更新圓形圖示、Adaptive Icon 背景色票（`#1EA7DE`）與各解析度 `splash.png` 啟動畫面。
+
 ## [3.0.1] - 2026-12-17（架構重構：SQLite 批次寫入、TTS 狀態閉環與視圖模組化）
 
 ### 重構與效能優化
