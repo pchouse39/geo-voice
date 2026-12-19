@@ -42,9 +42,9 @@ body {
   min-height: 4.4rem;
   padding: 0.85rem 1rem;
   border-radius: 1rem;
-  border: 1px solid var(--accent);
-  background: var(--accent);
-  color: var(--accent-contrast);
+  border: 1px solid var(--cta);
+  background: var(--cta);
+  color: var(--cta-contrast);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -67,7 +67,7 @@ body {
 
 .start-btn-sub {
   font-size: 0.78rem;
-  opacity: 0.88;
+  opacity: 0.94;
 }
 
 .control-strip {
@@ -230,16 +230,79 @@ body {
   font-size: 0.96rem;
 }
 
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+.file-label:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .place-dist {
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: 0.14rem 0.5rem;
+  border-radius: 999px;
+  background: var(--calm-bg);
   color: var(--accent);
   white-space: nowrap;
 }
 
 .place-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
   font-size: 0.78rem;
   color: var(--text-muted);
+}
+
+.cat-badge {
+  display: inline-block;
+  padding: 0.1rem 0.45rem;
+  border-radius: 0.4rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.3;
+  background: var(--calm-bg);
+  color: var(--accent);
+}
+
+.cat-badge[data-cat="culture"] {
+  background: var(--cat-culture-bg);
+  color: var(--cat-culture-fg);
+}
+
+.cat-badge[data-cat="park"] {
+  background: var(--cat-park-bg);
+  color: var(--cat-park-fg);
+}
+
+.cat-badge[data-cat="market"] {
+  background: var(--cat-market-bg);
+  color: var(--cat-market-fg);
+}
+
+.cat-badge[data-cat="transit"] {
+  background: var(--cat-transit-bg);
+  color: var(--cat-transit-fg);
+}
+
+.cat-badge[data-cat="hospital"] {
+  background: var(--cat-hospital-bg);
+  color: var(--cat-hospital-fg);
+}
+
+.cat-badge[data-cat="fuel"] {
+  background: var(--cat-fuel-bg);
+  color: var(--cat-fuel-fg);
+}
+
+.cat-badge[data-cat="convenience"] {
+  background: var(--cat-convenience-bg);
+  color: var(--cat-convenience-fg);
 }
 
 .place-actions {
@@ -356,9 +419,9 @@ body {
 }
 
 .btn-primary {
-  border: 1px solid var(--accent);
-  background: var(--accent);
-  color: var(--accent-contrast);
+  border: 1px solid var(--cta);
+  background: var(--cta);
+  color: var(--cta-contrast);
 }
 
 .btn-secondary {
@@ -378,11 +441,13 @@ body {
   left: 50%;
   transform: translateX(-50%);
   bottom: calc(4.6rem + env(safe-area-inset-bottom, 0px));
-  background: var(--card);
-  border: 1px solid var(--border);
-  padding: 0.45rem 0.9rem;
+  background: var(--toast-bg);
+  color: var(--toast-text);
+  border: 1px solid var(--border-strong);
+  padding: 0.48rem 0.95rem;
   border-radius: 999px;
-  font-size: 0.8rem;
+  font-size: 0.82rem;
+  font-weight: 600;
   z-index: 30;
   max-width: 90vw;
   white-space: nowrap;
@@ -415,6 +480,7 @@ body {
 .nav-btn {
   flex: 1;
   border: none;
+  border-top: 2px solid transparent;
   background: transparent;
   color: var(--text-muted);
   padding: 0.78rem 0.5rem;
@@ -425,6 +491,7 @@ body {
 
 .nav-btn.active {
   color: var(--accent);
+  border-top-color: var(--accent);
 }
 
 .hidden {

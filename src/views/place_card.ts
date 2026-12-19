@@ -29,8 +29,18 @@ export function createPlaceCardElement(
 
   const meta = document.createElement("div");
   meta.className = "place-meta";
+  const catBadge = document.createElement("span");
+  catBadge.className = "cat-badge";
+  catBadge.dataset.cat = place.category;
+  catBadge.textContent = categoryLabel(place.category);
+  meta.appendChild(catBadge);
+
   const locLabel = [place.city, place.district, place.address].filter(Boolean).join(" ");
-  meta.textContent = `${categoryLabel(place.category)}${locLabel ? ` · ${locLabel}` : ""}`;
+  if (locLabel) {
+    const locSpan = document.createElement("span");
+    locSpan.textContent = locLabel;
+    meta.appendChild(locSpan);
+  }
 
   const actions = document.createElement("div");
   actions.className = "place-actions";

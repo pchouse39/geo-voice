@@ -37,7 +37,7 @@ GEO-VOICE/
 │       └── data_version.json             # 靜態圖資版本與筆數清單
 ├── public/
 │   ├── index.html                        # 嚴格 CSP 之單頁三視圖殼層（探索／搜尋／本機庫）
-│   ├── css/tokens.css & app.css          # 系統跟隨日夜主題與 100% rem 樣式
+│   ├── css/tokens.css & app.css          # 高對比導航藍橘日夜主題、7 類分類色徽章與 100% rem 樣式
 │   └── js/boot.js & main.js              # 前端進入點
 ├── src/
 │   ├── types.ts & version.ts             # 型別定義與同步版本常數

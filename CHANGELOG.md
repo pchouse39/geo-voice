@@ -3,6 +3,9 @@
 本檔案記錄各發佈版本的功能演進、離線資料庫規模與架構調整。
 
 <!-- RELEASE_ENTRIES -->
+## [3.1.2] - 2026-12-19
+- 套用方案 A 高對比導航藍橘色系（主 CTA 橘／導航藍分層）、7 類地點分類語意徽章、反轉色 Toast、等寬距離膠囊、focus-visible 外框與 forced-colors 支援
+
 ## [3.1.1] - 2026-12-19
 - 全面程式碼審查重構：拆分 schema/memory_db/db、交易互斥鎖與非破壞性 UPSERT、HTTPS 與座標/類別白名單驗證、前端競態防護、NativeTtsPlugin 執行緒安全與 allowBackup=false
 

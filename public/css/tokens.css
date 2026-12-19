@@ -1,53 +1,137 @@
 :root,
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #000000;
-  --card: #1c1c1e;
-  --pill: #2c2c2e;
-  --border: rgba(255, 255, 255, 0.12);
-  --text: #ffffff;
-  --text-muted: #98989f;
-  --accent: #0a84ff;
-  --accent-contrast: #ffffff;
-  --heritage: #30d158;
-  --heritage-bg: rgba(48, 209, 88, 0.14);
-  --vibrant: #ff9f0a;
-  --vibrant-bg: rgba(255, 159, 10, 0.14);
-  --calm-bg: rgba(10, 132, 255, 0.14);
+  --bg: #0b1220;
+  --card: #111827;
+  --pill: #1e293b;
+  --border: rgba(226, 232, 240, 0.16);
+  --border-strong: rgba(226, 232, 240, 0.32);
+  --text: #f8fafc;
+  --text-muted: #cbd5e1;
+
+  --cta: #fb923c;
+  --cta-contrast: #0f172a;
+  --accent: #38bdf8;
+  --accent-contrast: #0b1220;
+
+  --heritage: #4ade80;
+  --heritage-bg: rgba(74, 222, 128, 0.16);
+  --vibrant: #fbbf24;
+  --vibrant-bg: rgba(251, 191, 36, 0.16);
+  --calm-bg: rgba(56, 189, 248, 0.16);
+
+  --toast-bg: #f8fafc;
+  --toast-text: #0f172a;
+
+  --cat-culture-fg: #4ade80;
+  --cat-culture-bg: rgba(74, 222, 128, 0.16);
+  --cat-park-fg: #2dd4bf;
+  --cat-park-bg: rgba(45, 212, 191, 0.16);
+  --cat-market-fg: #fbbf24;
+  --cat-market-bg: rgba(251, 191, 36, 0.16);
+  --cat-transit-fg: #38bdf8;
+  --cat-transit-bg: rgba(56, 189, 248, 0.16);
+  --cat-hospital-fg: #fca5a5;
+  --cat-hospital-bg: rgba(239, 68, 68, 0.18);
+  --cat-fuel-fg: #fde047;
+  --cat-fuel-bg: rgba(234, 179, 8, 0.18);
+  --cat-convenience-fg: #a5b4fc;
+  --cat-convenience-bg: rgba(99, 102, 241, 0.22);
 }
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #f2f2f7;
+  --bg: #eef2f6;
   --card: #ffffff;
-  --pill: #e5e5ea;
-  --border: rgba(0, 0, 0, 0.1);
-  --text: #111111;
-  --text-muted: #52525b;
-  --accent: #007aff;
+  --pill: #e2e8f0;
+  --border: rgba(15, 23, 42, 0.14);
+  --border-strong: rgba(15, 23, 42, 0.28);
+  --text: #0f172a;
+  --text-muted: #334155;
+
+  --cta: #c2410c;
+  --cta-contrast: #ffffff;
+  --accent: #0369a1;
   --accent-contrast: #ffffff;
-  --heritage: #15803d;
-  --heritage-bg: rgba(21, 128, 61, 0.1);
-  --vibrant: #c2410c;
-  --vibrant-bg: rgba(194, 65, 12, 0.1);
-  --calm-bg: rgba(0, 122, 255, 0.1);
+
+  --heritage: #166534;
+  --heritage-bg: #dcfce7;
+  --vibrant: #9a3412;
+  --vibrant-bg: #ffedd5;
+  --calm-bg: #e0f2fe;
+
+  --toast-bg: #0f172a;
+  --toast-text: #f8fafc;
+
+  --cat-culture-fg: #166534;
+  --cat-culture-bg: #dcfce7;
+  --cat-park-fg: #0f766e;
+  --cat-park-bg: #ccfbf1;
+  --cat-market-fg: #9a3412;
+  --cat-market-bg: #ffedd5;
+  --cat-transit-fg: #0369a1;
+  --cat-transit-bg: #e0f2fe;
+  --cat-hospital-fg: #b91c1c;
+  --cat-hospital-bg: #fee2e2;
+  --cat-fuel-fg: #854d0e;
+  --cat-fuel-bg: #fef9c3;
+  --cat-convenience-fg: #4338ca;
+  --cat-convenience-bg: #e0e7ff;
 }
 
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
     color-scheme: light;
-    --bg: #f2f2f7;
+    --bg: #eef2f6;
     --card: #ffffff;
-    --pill: #e5e5ea;
-    --border: rgba(0, 0, 0, 0.1);
-    --text: #111111;
-    --text-muted: #52525b;
-    --accent: #007aff;
+    --pill: #e2e8f0;
+    --border: rgba(15, 23, 42, 0.14);
+    --border-strong: rgba(15, 23, 42, 0.28);
+    --text: #0f172a;
+    --text-muted: #334155;
+
+    --cta: #c2410c;
+    --cta-contrast: #ffffff;
+    --accent: #0369a1;
     --accent-contrast: #ffffff;
-    --heritage: #15803d;
-    --heritage-bg: rgba(21, 128, 61, 0.1);
-    --vibrant: #c2410c;
-    --vibrant-bg: rgba(194, 65, 12, 0.1);
-    --calm-bg: rgba(0, 122, 255, 0.1);
+
+    --heritage: #166534;
+    --heritage-bg: #dcfce7;
+    --vibrant: #9a3412;
+    --vibrant-bg: #ffedd5;
+    --calm-bg: #e0f2fe;
+
+    --toast-bg: #0f172a;
+    --toast-text: #f8fafc;
+
+    --cat-culture-fg: #166534;
+    --cat-culture-bg: #dcfce7;
+    --cat-park-fg: #0f766e;
+    --cat-park-bg: #ccfbf1;
+    --cat-market-fg: #9a3412;
+    --cat-market-bg: #ffedd5;
+    --cat-transit-fg: #0369a1;
+    --cat-transit-bg: #e0f2fe;
+    --cat-hospital-fg: #b91c1c;
+    --cat-hospital-bg: #fee2e2;
+    --cat-fuel-fg: #854d0e;
+    --cat-fuel-bg: #fef9c3;
+    --cat-convenience-fg: #4338ca;
+    --cat-convenience-bg: #e0e7ff;
+  }
+}
+
+@media (forced-colors: active) {
+  :root,
+  :root[data-theme="dark"],
+  :root[data-theme="light"] {
+    --border: ButtonText;
+    --border-strong: CanvasText;
+    --cta: Highlight;
+    --cta-contrast: HighlightText;
+    --accent: Highlight;
+    --accent-contrast: HighlightText;
+    --toast-bg: Canvas;
+    --toast-text: CanvasText;
   }
 }

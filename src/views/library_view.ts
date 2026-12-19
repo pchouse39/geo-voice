@@ -35,7 +35,17 @@ function renderBookmarkCards(
     nameEl.textContent = b.place_name;
     const locEl = document.createElement("span");
     locEl.className = "place-meta";
-    locEl.textContent = `${categoryLabel(b.category)} · ${b.city}${b.district}`;
+    const catBadge = document.createElement("span");
+    catBadge.className = "cat-badge";
+    catBadge.dataset.cat = b.category;
+    catBadge.textContent = categoryLabel(b.category);
+    locEl.appendChild(catBadge);
+    const areaText = `${b.city}${b.district}`.trim();
+    if (areaText) {
+      const areaSpan = document.createElement("span");
+      areaSpan.textContent = areaText;
+      locEl.appendChild(areaSpan);
+    }
     top.append(nameEl, locEl);
 
     const noteInput = document.createElement("input");

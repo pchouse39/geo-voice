@@ -10,7 +10,7 @@ const config: CapacitorConfig = {
     },
     LocalNotifications: {
       smallIcon: "ic_launcher",
-      iconColor: "#0A84FF",
+      iconColor: "#0369A1",
     },
     CapacitorSQLite: {
       iosDatabaseLocation: "Library/CapacitorDatabase",
