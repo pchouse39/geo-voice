@@ -14,6 +14,7 @@ import json
 import ssl
 import urllib.parse
 import urllib.request
+from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -151,8 +152,12 @@ def fetch_osm_pois_by_city(city_key: str) -> List[Dict[str, Any]]:
     records: List[Dict[str, Any]] = []
     for el in data.get("elements", []):
         tags = el.get("tags") or {}
-        lat = el.get("lat") or (el.get("center") or {}).get("lat")
-        lng = el.get("lon") or (el.get("center") or {}).get("lon")
+        lat = el.get("lat")
+        if lat is None:
+            lat = (el.get("center") or {}).get("lat")
+        lng = el.get("lon")
+        if lng is None:
+            lng = (el.get("center") or {}).get("lon")
         if lat is None or lng is None:
             continue
 
@@ -191,8 +196,12 @@ def fetch_osm_attractions_by_city(city_key: str) -> List[Dict[str, Any]]:
     records: List[Dict[str, Any]] = []
     for el in data.get("elements", []):
         tags = el.get("tags") or {}
-        lat = el.get("lat") or (el.get("center") or {}).get("lat")
-        lng = el.get("lon") or (el.get("center") or {}).get("lon")
+        lat = el.get("lat")
+        if lat is None:
+            lat = (el.get("center") or {}).get("lat")
+        lng = el.get("lon")
+        if lng is None:
+            lng = (el.get("center") or {}).get("lon")
         if lat is None or lng is None:
             continue
 
@@ -209,17 +218,23 @@ def fetch_osm_attractions_by_city(city_key: str) -> List[Dict[str, Any]]:
     return records
 
 
+def _build_compact_key(item: Dict[str, Any]) -> str:
+    quant = Decimal("0.0001")
+    r_lat = Decimal(str(float(item["lat"]))).quantize(quant, rounding=ROUND_HALF_UP)
+    r_lng = Decimal(str(float(item["lng"]))).quantize(quant, rounding=ROUND_HALF_UP)
+    return f"{item['c']}|{r_lat}|{r_lng}|{str(item['n']).strip()}"
+
+
 def merge_compact_records(
     existing: List[Dict[str, Any]],
     incoming: List[Dict[str, Any]],
 ) -> Tuple[List[Dict[str, Any]], int]:
     by_key: Dict[str, Dict[str, Any]] = {
-        f"{item['c']}|{round(float(item['lat']), 4)}|{round(float(item['lng']), 4)}|{item['n']}": item
-        for item in existing
+        _build_compact_key(item): item for item in existing
     }
     added = 0
     for item in incoming:
-        key = f"{item['c']}|{round(float(item['lat']), 4)}|{round(float(item['lng']), 4)}|{item['n']}"
+        key = _build_compact_key(item)
         if key not in by_key:
             by_key[key] = item
             added += 1
@@ -231,8 +246,10 @@ def bump_data_version(current_version: str) -> str:
     if current_version == today:
         return f"{today}.1"
     if current_version.startswith(f"{today}."):
-        suffix = int(current_version.split(".")[-1]) + 1
-        return f"{today}.{suffix}"
+        tail = current_version.split(".")[-1]
+        if tail.isdigit():
+            return f"{today}.{int(tail) + 1}"
+        return f"{today}.1"
     return today
 
 

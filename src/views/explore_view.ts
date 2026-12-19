@@ -6,8 +6,10 @@ import { isOfflineSpeaking, speakOfflineText, stopOfflineSpeech } from "../nativ
 import type { AppRuntimeState } from "../state.js";
 import { themeModeLabel } from "../theme.js";
 import type { ThemeMode } from "../types.js";
-import { byId } from "./dom.js";
+import { byId, showToast } from "./dom.js";
 import { createPlaceCardElement } from "./place_card.js";
+
+let exploreRenderSeq = 0;
 
 export function updateThemeButtonLabel(mode: ThemeMode): void {
   byId<HTMLButtonElement>("btn-theme-toggle").textContent = themeModeLabel(mode);
@@ -30,20 +32,19 @@ export async function renderExploreView(
   onBookmarkChanged?: () => void
 ): Promise<void> {
   if (state.currentLat === null || state.currentLng === null) return;
+  const reqSeq = ++exploreRenderSeq;
+  const lat = state.currentLat;
+  const lng = state.currentLng;
+  const radiusM = state.currentRadiusM;
 
-  const places = await findNearbyPlaces(
-    state.db,
-    state.currentLat,
-    state.currentLng,
-    state.currentRadiusM,
-    "all",
-    50
-  );
-  const township = resolveOfflineTownship(state.currentLat, state.currentLng, state.townships);
+  const places = await findNearbyPlaces(state.db, lat, lng, radiusM, "all", 50);
+  if (reqSeq !== exploreRenderSeq) return;
+
+  const township = resolveOfflineTownship(lat, lng, state.townships);
   const guide = buildOfflineGuide({
     township,
     places,
-    radiusM: state.currentRadiusM,
+    radiusM,
   });
 
   byId<HTMLElement>("explore-btn-title").textContent = guide.areaLabel;
@@ -55,7 +56,7 @@ export async function renderExploreView(
   byId<HTMLElement>("guide-calendar").textContent = `${guide.calendarLabel} · ${places.length} 筆離線點位`;
 
   const bulletsWrap = byId<HTMLElement>("guide-bullets");
-  bulletsWrap.replaceChildren();
+  const bulletsFrag = document.createDocumentFragment();
   for (const b of guide.bullets) {
     const idx = b.indexOf("：");
     const card = document.createElement("div");
@@ -71,27 +72,29 @@ export async function renderExploreView(
     } else {
       card.textContent = b;
     }
-    bulletsWrap.appendChild(card);
+    bulletsFrag.appendChild(card);
   }
+  bulletsWrap.replaceChildren(bulletsFrag);
 
   state.lastTtsScript = guide.ttsScript;
   setTtsButtonState(state.isSpeaking, Boolean(state.lastTtsScript));
 
   byId<HTMLElement>("nearby-count").textContent = `${places.length} 筆`;
   const listWrap = byId<HTMLElement>("nearby-list");
-  listWrap.replaceChildren();
 
   if (!places.length) {
     const empty = document.createElement("p");
     empty.className = "muted-text";
     empty.textContent = "目前半徑內無離線紀錄，可切換為 1 km / 3 km 或點擊「補抓本區」。";
-    listWrap.appendChild(empty);
+    listWrap.replaceChildren(empty);
     return;
   }
 
+  const listFrag = document.createDocumentFragment();
   for (const p of places.slice(0, 35)) {
-    listWrap.appendChild(createPlaceCardElement(p, state, onBookmarkChanged));
+    listFrag.appendChild(createPlaceCardElement(p, state, onBookmarkChanged));
   }
+  listWrap.replaceChildren(listFrag);
 }
 
 export async function runExploreGps(
@@ -112,8 +115,10 @@ export async function runExploreGps(
     const pos = await getCurrentGpsPosition(state.db);
     state.currentLat = pos.lat;
     state.currentLng = pos.lng;
-    await setSetting(state.db, "last_lat", String(pos.lat));
-    await setSetting(state.db, "last_lng", String(pos.lng));
+    await Promise.all([
+      setSetting(state.db, "last_lat", String(pos.lat)),
+      setSetting(state.db, "last_lng", String(pos.lng)),
+    ]);
 
     await renderExploreView(state, onBookmarkChanged);
     const accTxt =
@@ -139,7 +144,9 @@ export function initExploreView(
   onCycleTheme: () => Promise<void>
 ): void {
   byId<HTMLButtonElement>("btn-explore-start").addEventListener("click", () => {
-    runExploreGps(state, onBookmarkChanged);
+    runExploreGps(state, onBookmarkChanged).catch((err) => {
+      showToast(err instanceof Error ? err.message : "探索失敗");
+    });
   });
 
   document.querySelectorAll<HTMLButtonElement>("#radius-pills .pill").forEach((btn) => {
@@ -147,29 +154,42 @@ export function initExploreView(
       document.querySelectorAll("#radius-pills .pill").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
       state.currentRadiusM = Number(btn.dataset.radius) || 500;
-      await renderExploreView(state, onBookmarkChanged);
+      try {
+        await renderExploreView(state, onBookmarkChanged);
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : "查詢失敗");
+      }
     });
   });
 
   byId<HTMLButtonElement>("btn-tts-toggle").addEventListener("click", async () => {
-    const active = state.isSpeaking || (await isOfflineSpeaking());
-    if (active) {
-      await stopOfflineSpeech();
-      state.isSpeaking = false;
-      setTtsButtonState(false, Boolean(state.lastTtsScript));
-      return;
-    }
-    if (!state.lastTtsScript) return;
-    state.isSpeaking = true;
-    setTtsButtonState(true, true);
     try {
+      const active = state.isSpeaking || (await isOfflineSpeaking());
+      if (active) {
+        await stopOfflineSpeech();
+        state.isSpeaking = false;
+        setTtsButtonState(false, Boolean(state.lastTtsScript));
+        return;
+      }
+      if (!state.lastTtsScript) return;
+      state.isSpeaking = true;
+      setTtsButtonState(true, true);
       await speakOfflineText(state.lastTtsScript);
     } catch {
       state.isSpeaking = false;
       setTtsButtonState(false, Boolean(state.lastTtsScript));
+      showToast("語音播報失敗，請確認裝置已安裝中文語音包");
     }
   });
 
-  byId<HTMLButtonElement>("btn-theme-toggle").addEventListener("click", onCycleTheme);
-  byId<HTMLButtonElement>("btn-local-overpass").addEventListener("click", onTriggerLocalOverpass);
+  byId<HTMLButtonElement>("btn-theme-toggle").addEventListener("click", () => {
+    onCycleTheme().catch((err) => {
+      showToast(err instanceof Error ? err.message : "切換風格失敗");
+    });
+  });
+  byId<HTMLButtonElement>("btn-local-overpass").addEventListener("click", () => {
+    onTriggerLocalOverpass().catch((err) => {
+      showToast(err instanceof Error ? err.message : "補抓本區失敗");
+    });
+  });
 }

@@ -97,6 +97,10 @@ class TestDataVersionBump(unittest.TestCase):
         self.assertTrue(len(next_same.split(".")) >= 3)
         next_suffix = etl_osm_data.bump_data_version(next_same)
         self.assertNotEqual(next_same, next_suffix)
+        # Non-digit tail must not raise ValueError
+        import datetime
+        today = datetime.datetime.now(datetime.timezone.utc).strftime("%Y.%m.%d")
+        self.assertEqual(etl_osm_data.bump_data_version(f"{today}.foo"), f"{today}.1")
 
 
 class TestBuildOfflineDb(unittest.TestCase):
@@ -112,6 +116,11 @@ class TestBuildOfflineDb(unittest.TestCase):
         self.assertEqual(
             build_offline_db.build_place_key("convenience", 22.99741, 120.20254, "7-ELEVEN"),
             "convenience|22.9974|120.2025|7-ELEVEN",
+        )
+        # Half-up parity at .xxxx5 matches TypeScript roundHalfUp()
+        self.assertEqual(
+            build_offline_db.build_place_key("culture", 22.99745, 120.20255, "測試點"),
+            "culture|22.9975|120.2026|測試點",
         )
 
 

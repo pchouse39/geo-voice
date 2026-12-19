@@ -25,11 +25,20 @@ vi.mock("@capacitor-community/sqlite", () => ({
   SQLiteConnection: vi.fn(),
 }));
 
-import { buildPlaceKey, haversineDistanceM, resolveOfflineTownship } from "../src/geo.js";
+import {
+  bboxMarginDeg,
+  buildPlaceKey,
+  haversineDistanceM,
+  isValidCoord,
+  normalizeCategory,
+  resolveOfflineTownship,
+} from "../src/geo.js";
 import { buildOfflineGuide, isTaiwanHolidayOrWeekend } from "../src/guide_engine.js";
 import { exportBookmarksJson, importBookmarksJson } from "../src/native/backup.js";
 import {
+  escapeLike,
   findNearbyPlaces,
+  getDatabaseStats,
   getThemeMode,
   MemoryGeoDb,
   openOfflineDatabase,
@@ -38,7 +47,11 @@ import {
   toggleBookmark,
   upsertPlacesTransaction,
 } from "../src/native/db.js";
-import { syncLocalAreaOverpass, syncStaticDatabase } from "../src/native/updater.js";
+import {
+  compareVersions,
+  syncLocalAreaOverpass,
+  syncStaticDatabase,
+} from "../src/native/updater.js";
 import { nextThemeMode, normalizeThemeMode, themeModeLabel } from "../src/theme.js";
 
 function seedMemoryDb(): MemoryGeoDb {
@@ -305,5 +318,103 @@ describe("GeoVoice Capacitor offline engine", () => {
     expect(themeModeLabel("light")).toBe("日間");
     await setSetting(db, "theme_mode", "dark");
     expect(await getThemeMode(db)).toBe("dark");
+  });
+
+  it("preserves non-empty address/summary on upsert, validates inputs, escapes LIKE, and handles rounding parity", async () => {
+    const db = seedMemoryDb();
+    // 赤崁樓 currently has address='民族路二段', summary='國定古蹟'
+    await upsertPlacesTransaction(db, [
+      {
+        place_key: "culture|22.9974|120.2025|赤崁樓",
+        name: "赤崁樓",
+        category: "culture",
+        city: "臺南市",
+        district: "中西區",
+        address: "",
+        summary: "",
+        lat: 22.9974,
+        lng: 120.2025,
+        source: "static_cdn_attr",
+        updated_at: "2026-12-19T00:00:00Z",
+      },
+    ]);
+    const chihkan = db.places.find((p) => p.name === "赤崁樓");
+    expect(chihkan?.address).toBe("民族路二段");
+    expect(chihkan?.summary).toBe("國定古蹟");
+
+    // Validation & LIKE escape helpers
+    expect(isValidCoord(22.9974, 120.2025)).toBe(true);
+    expect(isValidCoord(95, 120.2)).toBe(false);
+    expect(isValidCoord(NaN, 120.2)).toBe(false);
+    expect(normalizeCategory("unknown_cat", "culture")).toBe("culture");
+    expect(escapeLike("100%_test\\x")).toBe("100\\%\\_test\\\\x");
+    expect(bboxMarginDeg(1000, 25).lngDeg).toBeGreaterThan(bboxMarginDeg(1000, 22).lngDeg * 0.99);
+
+    // Half-up parity at .xxxx5
+    expect(buildPlaceKey("culture", 22.99745, 120.20255, "測試點")).toBe(
+      "culture|22.9975|120.2026|測試點"
+    );
+
+    // Non-HTTPS CDN url must fail cleanly
+    const badUrlRes = await syncStaticDatabase(db, {
+      manual: true,
+      baseUrl: "http://example.com/data",
+    });
+    expect(badUrlRes.phase).toBe("error");
+    expect(badUrlRes.message).toContain("HTTPS");
+
+    // Invalid coordinates on Overpass sync must fail cleanly
+    const badGeoRes = await syncLocalAreaOverpass(db, NaN, 120.2, 3000);
+    expect(badGeoRes.phase).toBe("error");
+
+    // compareVersions ignores non-numeric suffixes instead of throwing
+    expect(compareVersions("2026.12.19", "2026.12.16")).toBe(1);
+    expect(compareVersions("2026.12.19.alpha", "2026.12.19")).toBe(0);
+
+    // Import rejects invalid coordinates & filters cleanly
+    const fresh = seedMemoryDb();
+    await expect(
+      importBookmarksJson(
+        fresh,
+        JSON.stringify({
+          app: "GeoVoice",
+          bookmarks: [
+            { place_key: "k1", place_name: "無效座標", lat: 999, lng: 120, category: "culture" },
+          ],
+        })
+      )
+    ).rejects.toThrow("通過格式驗證");
+
+    // getDatabaseStats counts bookmarks via COUNT(*)
+    await toggleBookmark(db, db.places[0]);
+    const stats = await getDatabaseStats(db);
+    expect(stats.bookmarkCount).toBe(1);
+    expect(stats.totalPlaces).toBe(db.places.length);
+  });
+
+  it("delays last_auto_sync_at on failed static CDN download so cooldown is not burned", async () => {
+    const db = seedMemoryDb();
+    await setSetting(db, "data_version", "2026.12.16");
+
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/data_version.json")) {
+        return new Response(
+          JSON.stringify({
+            version: "2027.02.01",
+            updatedAt: "2027-02-01T00:00:00Z",
+            attractionsCount: 1,
+            poisCount: 1,
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response("Server Error", { status: 500 });
+    }) as unknown as typeof fetch;
+
+    const res = await syncStaticDatabase(db, { manual: true });
+    expect(res.phase).toBe("error");
+    expect(db.settings.get("last_auto_sync_at")).toBeUndefined();
+    expect(db.settings.get("data_version")?.value).toBe("2026.12.16");
   });
 });

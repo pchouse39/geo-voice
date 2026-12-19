@@ -14,16 +14,16 @@ function renderBookmarkCards(
   const countEl = byId<HTMLElement>("bookmark-count");
   const listEl = byId<HTMLElement>("bookmark-list");
   countEl.textContent = `${bookmarks.length} 筆`;
-  listEl.replaceChildren();
 
   if (!bookmarks.length) {
     const empty = document.createElement("p");
     empty.className = "muted-text";
     empty.textContent = "尚未收藏任何景點。可於探索或搜尋頁點擊「收藏」。";
-    listEl.appendChild(empty);
+    listEl.replaceChildren(empty);
     return;
   }
 
+  const frag = document.createDocumentFragment();
   for (const b of bookmarks) {
     const card = document.createElement("div");
     card.className = "place-item";
@@ -43,9 +43,31 @@ function renderBookmarkCards(
     noteInput.className = "note-input";
     noteInput.placeholder = "輸入個人離線導覽筆記...";
     noteInput.value = b.note || "";
-    noteInput.addEventListener("change", async () => {
-      await updateBookmarkNote(state.db, b.place_key, noteInput.value);
-      showToast("已儲存筆記");
+    let noteTimer: ReturnType<typeof setTimeout> | null = null;
+    const persistNote = async (notify: boolean) => {
+      if (noteTimer) {
+        clearTimeout(noteTimer);
+        noteTimer = null;
+      }
+      const nextNote = noteInput.value;
+      try {
+        await updateBookmarkNote(state.db, b.place_key, nextNote);
+        const target = state.bookmarks.find((item) => item.place_key === b.place_key);
+        if (target) target.note = nextNote;
+        b.note = nextNote;
+        if (notify) showToast("已儲存筆記");
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : "儲存筆記失敗");
+      }
+    };
+    noteInput.addEventListener("input", () => {
+      if (noteTimer) clearTimeout(noteTimer);
+      noteTimer = setTimeout(() => {
+        persistNote(false);
+      }, 400);
+    });
+    noteInput.addEventListener("change", () => {
+      persistNote(true);
     });
 
     const actions = document.createElement("div");
@@ -64,40 +86,47 @@ function renderBookmarkCards(
     delBtn.className = "mini-btn";
     delBtn.textContent = "移除";
     delBtn.addEventListener("click", async () => {
-      await toggleBookmark(state.db, {
-        place_key: b.place_key,
-        name: b.place_name,
-        category: b.category,
-        city: b.city,
-        district: b.district,
-        address: "",
-        summary: "",
-        lat: b.lat,
-        lng: b.lng,
-        source: "bookmark",
-        updated_at: b.created_at,
-      });
-      await renderLibraryView(state, onBookmarkChanged);
-      onBookmarkChanged();
+      try {
+        await toggleBookmark(state.db, {
+          place_key: b.place_key,
+          name: b.place_name,
+          category: b.category,
+          city: b.city,
+          district: b.district,
+          address: "",
+          summary: "",
+          lat: b.lat,
+          lng: b.lng,
+          source: "bookmark",
+          updated_at: b.created_at,
+        });
+        await renderLibraryView(state, onBookmarkChanged);
+        onBookmarkChanged();
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : "移除收藏失敗");
+      }
     });
 
     actions.append(mapBtn, delBtn);
     card.append(top, noteInput, actions);
-    listEl.appendChild(card);
+    frag.appendChild(card);
   }
+  listEl.replaceChildren(frag);
 }
 
 export async function renderLibraryView(
   state: AppRuntimeState,
   onBookmarkChanged: () => void
 ): Promise<void> {
-  const stats = await getDatabaseStats(state.db);
+  const [stats, bookmarks] = await Promise.all([
+    getDatabaseStats(state.db),
+    refreshBookmarksInState(state),
+  ]);
   byId<HTMLElement>("db-version-badge").textContent = `v${stats.dataVersion}`;
   byId<HTMLElement>("db-stats-text").textContent =
     `總計 ${stats.totalPlaces} 筆（文化 ${stats.byCategory.culture ?? 0}｜公園 ${stats.byCategory.park ?? 0}｜市場 ${stats.byCategory.market ?? 0}｜車站 ${stats.byCategory.transit ?? 0}｜超商 ${stats.byCategory.convenience ?? 0}｜加油 ${stats.byCategory.fuel ?? 0}｜醫院 ${stats.byCategory.hospital ?? 0}）`;
   byId<HTMLSelectElement>("theme-mode-select").value = stats.themeMode;
   byId<HTMLSelectElement>("auto-sync-select").value = stats.autoSyncMode;
-  const bookmarks = await refreshBookmarksInState(state);
   renderBookmarkCards(bookmarks, state, onBookmarkChanged);
 }
 
@@ -108,25 +137,45 @@ export function initLibraryView(
   onBookmarkChanged: () => void,
   onSelectTheme: (mode: ThemeMode) => Promise<void>
 ): void {
-  byId<HTMLButtonElement>("btn-sync-local-lib").addEventListener("click", onTriggerLocalOverpass);
+  byId<HTMLButtonElement>("btn-sync-local-lib").addEventListener("click", () => {
+    onTriggerLocalOverpass().catch((err) => {
+      showToast(err instanceof Error ? err.message : "補抓本區失敗");
+    });
+  });
   byId<HTMLButtonElement>("btn-sync-static").addEventListener("click", async () => {
-    await syncStaticDatabase(state.db, { manual: true, onProgress: onUpdateProgress });
+    try {
+      await syncStaticDatabase(state.db, { manual: true, onProgress: onUpdateProgress });
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "更新檢查失敗");
+    }
   });
 
   byId<HTMLSelectElement>("theme-mode-select").addEventListener("change", async (ev) => {
-    const mode = (ev.target as HTMLSelectElement).value as ThemeMode;
-    await onSelectTheme(mode);
+    try {
+      const mode = (ev.target as HTMLSelectElement).value as ThemeMode;
+      await onSelectTheme(mode);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "切換風格失敗");
+    }
   });
 
   byId<HTMLSelectElement>("auto-sync-select").addEventListener("change", async (ev) => {
-    const mode = (ev.target as HTMLSelectElement).value as AutoSyncMode;
-    await setSetting(state.db, "auto_sync_mode", mode);
-    showToast("已更新自動同步設定");
+    try {
+      const mode = (ev.target as HTMLSelectElement).value as AutoSyncMode;
+      await setSetting(state.db, "auto_sync_mode", mode);
+      showToast("已更新自動同步設定");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "儲存設定失敗");
+    }
   });
 
   byId<HTMLButtonElement>("btn-export-bookmarks").addEventListener("click", async () => {
-    const res = await exportBookmarksJson(state.db);
-    showToast(`已匯出 ${res.count} 筆收藏（${res.filename}）`);
+    try {
+      const res = await exportBookmarksJson(state.db);
+      showToast(`已匯出 ${res.count} 筆收藏（${res.filename}）`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "匯出備份失敗");
+    }
   });
 
   const handleImportRawJson = async (raw: string) => {
@@ -144,9 +193,14 @@ export function initLibraryView(
     const input = ev.target as HTMLInputElement;
     const file = input.files?.[0];
     if (!file) return;
-    const text = await file.text();
-    input.value = "";
-    await handleImportRawJson(text);
+    try {
+      const text = await file.text();
+      input.value = "";
+      await handleImportRawJson(text);
+    } catch (err) {
+      input.value = "";
+      showToast(err instanceof Error ? err.message : "讀取備份檔失敗");
+    }
   });
 
   const dialog = byId<HTMLDialogElement>("import-dialog");

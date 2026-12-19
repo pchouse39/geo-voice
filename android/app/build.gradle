@@ -13,8 +13,8 @@ android {
         applicationId "com.geovoice.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 9
-        versionName "3.1.0"
+        versionCode 10
+        versionName "3.1.1"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -42,7 +42,10 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
             if (signingConfigs.release.storeFile != null && signingConfigs.release.storeFile.exists()) {
                 signingConfig signingConfigs.release
+            } else if (project.hasProperty("requireReleaseSigning") && project.property("requireReleaseSigning").toString().toBoolean()) {
+                throw new GradleException("Release signing keystore is required but not configured (android/keystore.properties or GEOVOICE_KEYSTORE_* env vars).")
             } else {
+                logger.warn("WARNING: Release keystore not found; falling back to debug signing for local testing only.")
                 signingConfig signingConfigs.debug
             }
         }

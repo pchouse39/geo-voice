@@ -3,6 +3,9 @@
 本檔案記錄各發佈版本的功能演進、離線資料庫規模與架構調整。
 
 <!-- RELEASE_ENTRIES -->
+## [3.1.1] - 2026-12-19
+- 全面程式碼審查重構：拆分 schema/memory_db/db、交易互斥鎖與非破壞性 UPSERT、HTTPS 與座標/類別白名單驗證、前端競態防護、NativeTtsPlugin 執行緒安全與 allowBackup=false
+
 
 ## [3.1.0] - 2026-12-17（日夜視覺風格切換功能）
 

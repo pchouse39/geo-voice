@@ -6,7 +6,7 @@
 
 1. **預載 SQLite 離線資料庫（手機本地儲存）**：
    - 透過 [build_offline_db.py](scripts/build_offline_db.py) 於打包階段預編譯 `geovoice_offline.db`，收錄 30121 筆文化景點／公園／市場與 16813 筆便利商店／車站／醫院／加油站（合計 46934 筆）及台灣 135 區鄉鎮定位索引。
-   - 建立複合空間索引 `(category, lat, lng)` 與多列分批原子寫入機制（每批 80 筆），確保大量匯入流暢並將 `places` 與個人 `user_bookmarks` 嚴格隔離。
+   - 建立複合空間索引 `(category, lat, lng)`、SQL 預排序截斷、`ESCAPE '\'` 萬用字元跳脫與交易互斥鎖；採多列分批原子寫入（每批 80 筆，`ON CONFLICT DO UPDATE` 保留非空 `address`/`summary`），並將 `places` 與個人 `user_bookmarks` 嚴格隔離。
 2. **離線「探索」與「搜尋 ＋ GPS 距離比對」雙核心**（[src/app_controller.ts](src/app_controller.ts)、[src/guide_engine.ts](src/guide_engine.ts)）：
    - **探索分頁**：頂部整合啟動按鍵，定位後直接顯示離線判定之「縣市鄉鎮 · 最近地標」；支援 `500 m`／`1 km`／`3 km` 切換與 2026 至 2027 年台灣假日行事曆 4 點導覽卡（免 API Key）。
    - **搜尋分頁**：離線輸入關鍵字（支援一鍵清除與前綴優先排序）並搭配分類篩選全台灣資料，可隨時結合目前 GPS 座標即時排序，點擊卡片即可跨分頁同步收藏或透過 `geo:` 外開離線地圖導航。
@@ -43,7 +43,7 @@ GEO-VOICE/
 │   ├── types.ts & version.ts             # 型別定義與同步版本常數
 │   ├── state.ts                          # 跨分頁集中式狀態管理
 │   ├── theme.ts                          # 日夜視覺風格切換（自動／日間／夜間）與持久化
-│   ├── geo.ts                            # Haversine 測距、buildPlaceKey 與離線鄉鎮比對
+│   ├── geo.ts                            # Haversine 測距、ROUND_HALF_UP buildPlaceKey、共用驗證與快速鄉鎮比對
 │   ├── guide_engine.ts                   # 零 API Key 本地導覽規則引擎（含 2026–2027 假日）
 │   ├── app_controller.ts                 # 主流程編排器
 │   ├── views/
@@ -53,11 +53,13 @@ GEO-VOICE/
 │   │   ├── search_view.ts                # 離線關鍵字搜尋分頁控制器
 │   │   └── library_view.ts               # 本機庫、雙軌同步與備份還原分頁控制器
 │   └── native/
-│       ├── db.ts                         # Capacitor SQLite 批次交易、啟動防呆與 MemoryGeoDb
-│       ├── updater.ts                    # 方案 1（靜態 CDN）＋ 方案 2（本區 3km Overpass）更新
-│       ├── location.ts                   # @capacitor/geolocation 定位與快取降級
+│       ├── schema.ts                     # SQLite Schema 與批次大小常數
+│       ├── memory_db.ts                  # Web 預覽與單元測試用記憶體資料庫替身
+│       ├── db.ts                         # Capacitor SQLite 連線、交易互斥鎖、非破壞性 UPSERT 與查詢
+│       ├── updater.ts                    # 方案 1（靜態 CDN）＋ 方案 2（本區 3km Overpass）更新（HTTPS／執行鎖）
+│       ├── location.ts                   # @capacitor/geolocation 定位、授權檢查與快取降級
 │       ├── tts.ts                        # Android 原生離線 TTS 與結束事件監聽
-│       └── backup.ts                     # 收藏 JSON 匯出匯入與 geo: 外開地圖
+│       └── backup.ts                     # 收藏 JSON 匯出匯入（Cache／Blob 下載與輸入驗證）及 geo: 外開地圖
 ├── scripts/
 │   ├── etl_osm_data.py                   # 全台 20 區 OSM 離線資料 ETL 腳本
 │   ├── build_offline_db.py               # 預載 SQLite geovoice_offline.db 建置腳本

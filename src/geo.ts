@@ -1,5 +1,49 @@
 import type { PlaceCategory, TownshipRecord } from "./types.js";
 
+export const VALID_CATEGORIES = new Set<PlaceCategory>([
+  "culture",
+  "park",
+  "market",
+  "transit",
+  "hospital",
+  "fuel",
+  "convenience",
+]);
+
+export function isValidCoord(lat: unknown, lng: unknown): boolean {
+  return (
+    typeof lat === "number" &&
+    typeof lng === "number" &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat >= -90 &&
+    lat <= 90 &&
+    lng >= -180 &&
+    lng <= 180
+  );
+}
+
+export function normalizeCategory(raw: unknown, fallback: PlaceCategory): PlaceCategory {
+  if (typeof raw === "string" && VALID_CATEGORIES.has(raw as PlaceCategory)) {
+    return raw as PlaceCategory;
+  }
+  return fallback;
+}
+
+export function sanitizeText(value: unknown, maxLen = 500): string {
+  return String(value ?? "").trim().slice(0, maxLen);
+}
+
+/**
+ * 與 Python Decimal ROUND_HALF_UP 一致的小數四捨五入（避免浮點邊界與銀行家捨入法不一致）。
+ */
+export function roundHalfUp(value: number, decimals: number): number {
+  const factor = 10 ** decimals;
+  const scaled = value * factor;
+  const rounded = scaled >= 0 ? Math.floor(scaled + 0.5 + 1e-12) : Math.ceil(scaled - 0.5 - 1e-12);
+  return rounded / factor;
+}
+
 export function haversineDistanceM(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const R = 6371000;
   const toRad = (deg: number) => (deg * Math.PI) / 180;
@@ -19,10 +63,36 @@ export function formatDistance(meters: number): string {
   return `${rounded} m`;
 }
 
-export function bboxMarginDeg(radiusM: number): { latDeg: number; lngDeg: number } {
-  const latDeg = radiusM / 111000 + 0.002;
-  const lngDeg = radiusM / 98000 + 0.002;
+export function bboxMarginDeg(radiusM: number, refLat = 23.5): { latDeg: number; lngDeg: number } {
+  const safeRadius = Math.max(0, radiusM);
+  const latDeg = safeRadius / 111000 + 0.002;
+  const cosLat = Math.max(0.1, Math.cos((refLat * Math.PI) / 180));
+  const lngDeg = safeRadius / (111320 * cosLat) + 0.002;
   return { latDeg, lngDeg };
+}
+
+/**
+ * 快速最近鄉鎮區錨點查詢（使用 cos(lat) 校正之平面距離平方，免重複執行三角函數 Haversine）。
+ */
+export function resolveNearestTownshipFast(
+  lat: number,
+  lng: number,
+  townships: TownshipRecord[]
+): TownshipRecord | null {
+  if (!townships.length) return null;
+  const cosLat = Math.cos((lat * Math.PI) / 180);
+  let best: TownshipRecord | null = null;
+  let bestScore = Infinity;
+  for (const t of townships) {
+    const dLat = lat - t.lat;
+    const dLng = (lng - t.lng) * cosLat;
+    const score = dLat * dLat + dLng * dLng;
+    if (score < bestScore) {
+      bestScore = score;
+      best = t;
+    }
+  }
+  return best;
 }
 
 export function resolveOfflineTownship(
@@ -30,17 +100,10 @@ export function resolveOfflineTownship(
   lng: number,
   townships: TownshipRecord[]
 ): TownshipRecord | null {
-  if (!townships.length) return null;
-  let best: TownshipRecord | null = null;
-  let bestDist = Infinity;
-  for (const t of townships) {
-    const d = haversineDistanceM(lat, lng, t.lat, t.lng);
-    if (d < bestDist) {
-      bestDist = d;
-      best = { ...t, distanceM: Math.round(d) };
-    }
-  }
-  return best;
+  const best = resolveNearestTownshipFast(lat, lng, townships);
+  if (!best) return null;
+  const dist = Math.round(haversineDistanceM(lat, lng, best.lat, best.lng));
+  return { ...best, distanceM: dist };
 }
 
 const CATEGORY_LABELS: Record<PlaceCategory, string> = {
@@ -63,5 +126,7 @@ export function buildPlaceKey(
   lng: number,
   name: string
 ): string {
-  return `${category}|${Number(lat).toFixed(4)}|${Number(lng).toFixed(4)}|${name.trim()}`;
+  const rLat = roundHalfUp(Number(lat), 4).toFixed(4);
+  const rLng = roundHalfUp(Number(lng), 4).toFixed(4);
+  return `${category}|${rLat}|${rLng}|${name.trim()}`;
 }

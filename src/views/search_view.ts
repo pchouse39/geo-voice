@@ -1,14 +1,17 @@
-import { searchPlacesOffline } from "../native/db.js";
+import { searchPlacesOffline, setSetting } from "../native/db.js";
 import { getCurrentGpsPosition } from "../native/location.js";
 import type { AppRuntimeState } from "../state.js";
 import type { PlaceCategory } from "../types.js";
 import { byId, showToast } from "./dom.js";
 import { createPlaceCardElement } from "./place_card.js";
 
+let searchRenderSeq = 0;
+
 export async function renderSearchView(
   state: AppRuntimeState,
   onBookmarkChanged?: () => void
 ): Promise<void> {
+  const reqSeq = ++searchRenderSeq;
   const input = byId<HTMLInputElement>("search-input");
   const keyword = input.value;
   byId<HTMLButtonElement>("btn-search-clear").classList.toggle("hidden", !keyword.trim());
@@ -20,6 +23,7 @@ export async function renderSearchView(
     lng: state.currentLng,
     limit: 60,
   });
+  if (reqSeq !== searchRenderSeq) return;
 
   const meta = byId<HTMLElement>("search-meta");
   meta.textContent =
@@ -28,18 +32,19 @@ export async function renderSearchView(
       : `離線找到 ${results.length} 筆（可點擊「GPS 排序」計算距離）`;
 
   const listWrap = byId<HTMLElement>("search-list");
-  listWrap.replaceChildren();
   if (!results.length) {
     const empty = document.createElement("p");
     empty.className = "muted-text";
     empty.textContent = "查無符合之離線資料。";
-    listWrap.appendChild(empty);
+    listWrap.replaceChildren(empty);
     return;
   }
 
+  const frag = document.createDocumentFragment();
   for (const r of results) {
-    listWrap.appendChild(createPlaceCardElement(r, state, onBookmarkChanged));
+    frag.appendChild(createPlaceCardElement(r, state, onBookmarkChanged));
   }
+  listWrap.replaceChildren(frag);
 }
 
 export function initSearchView(
@@ -47,37 +52,69 @@ export function initSearchView(
   onBookmarkChanged: () => void
 ): void {
   let searchTimer: ReturnType<typeof setTimeout> | null = null;
+  let gpsSorting = false;
   const input = byId<HTMLInputElement>("search-input");
+  const gpsBtn = byId<HTMLButtonElement>("btn-search-gps");
+
+  const clearPendingSearch = () => {
+    if (searchTimer) {
+      clearTimeout(searchTimer);
+      searchTimer = null;
+    }
+  };
 
   input.addEventListener("input", () => {
-    if (searchTimer) clearTimeout(searchTimer);
+    clearPendingSearch();
     searchTimer = setTimeout(() => {
-      renderSearchView(state, onBookmarkChanged);
+      searchTimer = null;
+      renderSearchView(state, onBookmarkChanged).catch((err) => {
+        showToast(err instanceof Error ? err.message : "搜尋失敗");
+      });
     }, 180);
   });
 
   byId<HTMLButtonElement>("btn-search-clear").addEventListener("click", () => {
+    clearPendingSearch();
     input.value = "";
-    renderSearchView(state, onBookmarkChanged);
+    renderSearchView(state, onBookmarkChanged).catch((err) => {
+      showToast(err instanceof Error ? err.message : "搜尋失敗");
+    });
     input.focus();
   });
 
   document.querySelectorAll<HTMLButtonElement>("#search-cat-pills .pill").forEach((btn) => {
     btn.addEventListener("click", () => {
+      clearPendingSearch();
       document
         .querySelectorAll("#search-cat-pills .pill")
         .forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
       state.searchCategory = (btn.dataset.cat as PlaceCategory | "all") || "all";
-      renderSearchView(state, onBookmarkChanged);
+      renderSearchView(state, onBookmarkChanged).catch((err) => {
+        showToast(err instanceof Error ? err.message : "搜尋失敗");
+      });
     });
   });
 
-  byId<HTMLButtonElement>("btn-search-gps").addEventListener("click", async () => {
-    const pos = await getCurrentGpsPosition(state.db);
-    state.currentLat = pos.lat;
-    state.currentLng = pos.lng;
-    await renderSearchView(state, onBookmarkChanged);
-    showToast("已依目前 GPS 座標排序");
+  gpsBtn.addEventListener("click", async () => {
+    if (gpsSorting) return;
+    gpsSorting = true;
+    gpsBtn.disabled = true;
+    try {
+      const pos = await getCurrentGpsPosition(state.db);
+      state.currentLat = pos.lat;
+      state.currentLng = pos.lng;
+      await Promise.all([
+        setSetting(state.db, "last_lat", String(pos.lat)),
+        setSetting(state.db, "last_lng", String(pos.lng)),
+      ]);
+      await renderSearchView(state, onBookmarkChanged);
+      showToast("已依目前 GPS 座標排序");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "GPS 排序失敗");
+    } finally {
+      gpsBtn.disabled = false;
+      gpsSorting = false;
+    }
   });
 }

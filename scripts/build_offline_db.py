@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import math
 import sqlite3
+from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
@@ -47,8 +48,13 @@ def resolve_nearest_township(
     return best_city, best_dist
 
 
+def round_half_up_str(val: float, decimals: int = 4) -> str:
+    quant = Decimal("1").scaleb(-decimals)
+    return str(Decimal(str(val)).quantize(quant, rounding=ROUND_HALF_UP))
+
+
 def build_place_key(cat: str, lat: float, lng: float, name: str) -> str:
-    return f"{cat}|{round(lat, 4)}|{round(lng, 4)}|{name}"
+    return f"{cat}|{round_half_up_str(lat, 4)}|{round_half_up_str(lng, 4)}|{name.strip()}"
 
 
 def build_sqlite_db(out_path: Path = OUT_DB_PATH) -> Dict[str, int]:

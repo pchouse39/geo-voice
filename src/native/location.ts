@@ -16,31 +16,33 @@ const DEFAULT_FALLBACK_LNG = 120.2025;
 export async function getCurrentGpsPosition(db?: DbDatabase): Promise<GpsPositionResult> {
   if (Capacitor.isNativePlatform()) {
     try {
-      const perm = await Geolocation.checkPermissions();
+      let perm = await Geolocation.checkPermissions();
       if (perm.location !== "granted" && perm.coarseLocation !== "granted") {
-        await Geolocation.requestPermissions();
+        perm = await Geolocation.requestPermissions();
       }
-      const pos = await Geolocation.getCurrentPosition({
-        enableHighAccuracy: true,
-        timeout: 12000,
-        maximumAge: 15000,
-      });
-      const speedKmh =
-        typeof pos.coords.speed === "number" && pos.coords.speed >= 0
-          ? Math.round(pos.coords.speed * 3.6)
-          : null;
-      return {
-        lat: pos.coords.latitude,
-        lng: pos.coords.longitude,
-        accuracyM:
-          typeof pos.coords.accuracy === "number"
-            ? Math.round(pos.coords.accuracy)
-            : null,
-        speedKmh,
-        source: "gps",
-      };
+      if (perm.location === "granted" || perm.coarseLocation === "granted") {
+        const pos = await Geolocation.getCurrentPosition({
+          enableHighAccuracy: true,
+          timeout: 12000,
+          maximumAge: 15000,
+        });
+        const speedKmh =
+          typeof pos.coords.speed === "number" && pos.coords.speed >= 0
+            ? Math.round(pos.coords.speed * 3.6)
+            : null;
+        return {
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          accuracyM:
+            typeof pos.coords.accuracy === "number"
+              ? Math.round(pos.coords.accuracy)
+              : null,
+          speedKmh,
+          source: "gps",
+        };
+      }
     } catch {
-      // 若 GPS 尚未鎖定，退回最近一次儲存的座標
+      // 若 GPS 尚未鎖定或未授權，退回最近一次儲存的座標
     }
   } else if (typeof navigator !== "undefined" && navigator.geolocation) {
     try {

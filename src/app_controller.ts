@@ -61,19 +61,29 @@ export async function bootstrapGeoVoiceApp(): Promise<void> {
     }
   };
 
+  let localOverpassRunning = false;
   const triggerLocalOverpass = async () => {
-    if (state.currentLat === null || state.currentLng === null) {
-      const pos = await getCurrentGpsPosition(state.db);
-      state.currentLat = pos.lat;
-      state.currentLng = pos.lng;
+    if (localOverpassRunning) {
+      showToast("本區補抓進行中，請稍候");
+      return;
     }
-    await syncLocalAreaOverpass(
-      state.db,
-      state.currentLat,
-      state.currentLng,
-      3000,
-      handleUpdateProgress
-    );
+    localOverpassRunning = true;
+    try {
+      if (state.currentLat === null || state.currentLng === null) {
+        const pos = await getCurrentGpsPosition(state.db);
+        state.currentLat = pos.lat;
+        state.currentLng = pos.lng;
+      }
+      await syncLocalAreaOverpass(
+        state.db,
+        state.currentLat,
+        state.currentLng,
+        3000,
+        handleUpdateProgress
+      );
+    } finally {
+      localOverpassRunning = false;
+    }
   };
 
   initExploreView(state, triggerLocalOverpass, syncVisibleCards, async () => {
@@ -102,12 +112,16 @@ export async function bootstrapGeoVoiceApp(): Promise<void> {
       document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
       byId<HTMLElement>(`tab-${target}`).classList.add("active");
 
-      if (target === "explore" && state.currentLat !== null) {
-        await renderExploreView(state, syncVisibleCards);
-      } else if (target === "search") {
-        await renderSearchView(state, syncVisibleCards);
-      } else if (target === "library") {
-        await renderLibraryView(state, syncVisibleCards);
+      try {
+        if (target === "explore" && state.currentLat !== null) {
+          await renderExploreView(state, syncVisibleCards);
+        } else if (target === "search") {
+          await renderSearchView(state, syncVisibleCards);
+        } else if (target === "library") {
+          await renderLibraryView(state, syncVisibleCards);
+        }
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : "切換頁面失敗");
       }
     });
   });
@@ -132,7 +146,13 @@ export async function bootstrapGeoVoiceApp(): Promise<void> {
   syncStaticDatabase(state.db, {
     manual: false,
     onProgress: (p) => {
-      if (p.phase === "updated") handleUpdateProgress(p);
+      if (p.phase === "updated") {
+        handleUpdateProgress(p).catch((err) => {
+          console.warn("[sync] handleUpdateProgress failed:", err);
+        });
+      }
     },
-  }).catch(() => undefined);
+  }).catch((err) => {
+    console.warn("[sync] background static sync failed:", err);
+  });
 }
