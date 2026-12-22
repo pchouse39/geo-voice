@@ -95,9 +95,11 @@ function mapBookmarkRow(row: Record<string, unknown>): BookmarkRecord {
     id: row.id !== undefined ? Number(row.id) : undefined,
     place_key: String(row.place_key ?? ""),
     place_name: String(row.place_name ?? ""),
+    branch: String(row.branch ?? ""),
     category: normalizeCategory(row.category, "culture"),
     city: String(row.city ?? ""),
     district: String(row.district ?? ""),
+    address: String(row.address ?? ""),
     lat: Number(row.lat ?? 0),
     lng: Number(row.lng ?? 0),
     note: String(row.note ?? ""),
@@ -119,11 +121,23 @@ let cachedDb: DbDatabase | null = null;
 let initDbPromise: Promise<DbDatabase> | null = null;
 
 async function ensureSchemaAndDefaults(adapter: DbDatabase): Promise<void> {
-  // 確保舊版手機資料庫先補上 branch 欄位，避免後續建立 idx_places_branch 索引失敗
+  // 確保舊版手機資料庫先補上 places.branch 與 user_bookmarks.branch/address 欄位
   const preInfo = await adapter.query(`PRAGMA table_info(places)`).catch(() => ({ values: [] }));
   const cols = preInfo.values ?? [];
   if (cols.length > 0 && !cols.some((c) => String(c.name) === "branch")) {
     await adapter.execute(`ALTER TABLE places ADD COLUMN branch TEXT NOT NULL DEFAULT ''`);
+  }
+  const bmInfo = await adapter
+    .query(`PRAGMA table_info(user_bookmarks)`)
+    .catch(() => ({ values: [] }));
+  const bmCols = bmInfo.values ?? [];
+  if (bmCols.length > 0) {
+    if (!bmCols.some((c) => String(c.name) === "branch")) {
+      await adapter.execute(`ALTER TABLE user_bookmarks ADD COLUMN branch TEXT NOT NULL DEFAULT ''`);
+    }
+    if (!bmCols.some((c) => String(c.name) === "address")) {
+      await adapter.execute(`ALTER TABLE user_bookmarks ADD COLUMN address TEXT NOT NULL DEFAULT ''`);
+    }
   }
   for (const stmt of SCHEMA_STATEMENTS) {
     await adapter.execute(stmt);
@@ -431,14 +445,16 @@ export async function toggleBookmark(
   const now = new Date().toISOString();
   await db.run(
     `INSERT OR REPLACE INTO user_bookmarks
-     (place_key, place_name, category, city, district, lat, lng, note, visited_at, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     (place_key, place_name, branch, category, city, district, address, lat, lng, note, visited_at, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       place.place_key,
       place.name,
+      place.branch ?? "",
       place.category,
       place.city,
       place.district,
+      place.address ?? "",
       place.lat,
       place.lng,
       "",
@@ -459,7 +475,7 @@ export async function updateBookmarkNote(
 
 export async function listBookmarks(db: DbDatabase): Promise<BookmarkRecord[]> {
   const res = await db.query(
-    `SELECT id, place_key, place_name, category, city, district, lat, lng, note, visited_at, created_at
+    `SELECT id, place_key, place_name, branch, category, city, district, address, lat, lng, note, visited_at, created_at
      FROM user_bookmarks ORDER BY created_at DESC`
   );
   return (res.values ?? []).map(mapBookmarkRow);

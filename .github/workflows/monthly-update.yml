@@ -26,11 +26,8 @@ jobs:
       - name: Run ETL unit tests
         run: python -m unittest scripts/test_etl_osm_data.py -v
 
-      - name: Run Taiwan OSM Attractions & POIs ETL
-        run: |
-          for city in taipei newtaipei keelung taoyuan hsinchu miaoli taichung changhua nantou yunlin chiayi tainan kaohsiung pingtung yilan hualien taitung penghu kinmen lienchiang; do
-            python -u scripts/etl_osm_data.py --mode all --city "$city"
-          done
+      - name: Run Taiwan OSM lightweight branch & address enrichment
+        run: python -u scripts/etl_osm_data.py --mode enrich
 
       - name: Commit and push if datasets updated
         run: |
@@ -38,7 +35,7 @@ jobs:
             git config user.name "github-actions[bot]"
             git config user.email "github-actions[bot]@users.noreply.github.com"
             git add assets/data/attractions.json assets/data/pois.json assets/data/data_version.json
-            git commit -m "chore(data): monthly update Taiwan OSM attractions and POIs"
+            git commit -m "chore(data): monthly enrich Taiwan OSM attractions and POIs"
             git push origin HEAD:main
           else
             echo "No changes to offline datasets."

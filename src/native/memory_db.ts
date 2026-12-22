@@ -80,24 +80,76 @@ export class MemoryGeoDb implements DbDatabase {
     }
 
     if (upper.startsWith("INSERT OR REPLACE INTO USER_BOOKMARKS")) {
-      const [place_key, place_name, category, city, district, lat, lng, note, visited_at, created_at] =
-        values as [string, string, PlaceCategory, string, string, number, number, string, string, string];
-      const existingIdx = this.bookmarks.findIndex((b) => b.place_key === place_key);
-      const rec: BookmarkRecord = {
-        id: existingIdx >= 0 ? this.bookmarks[existingIdx].id : this.nextId++,
-        place_key,
-        place_name,
-        category,
-        city,
-        district,
-        lat: Number(lat),
-        lng: Number(lng),
-        note,
-        visited_at,
-        created_at,
-      };
-      if (existingIdx >= 0) this.bookmarks[existingIdx] = rec;
-      else this.bookmarks.push(rec);
+      const hasExtended = upper.includes("BRANCH") && upper.includes("ADDRESS");
+      let rec: BookmarkRecord;
+      if (hasExtended) {
+        const [
+          place_key,
+          place_name,
+          branch,
+          category,
+          city,
+          district,
+          address,
+          lat,
+          lng,
+          note,
+          visited_at,
+          created_at,
+        ] = values as [
+          string,
+          string,
+          string,
+          PlaceCategory,
+          string,
+          string,
+          string,
+          number,
+          number,
+          string,
+          string,
+          string,
+        ];
+        const existingIdx = this.bookmarks.findIndex((b) => b.place_key === place_key);
+        rec = {
+          id: existingIdx >= 0 ? this.bookmarks[existingIdx].id : this.nextId++,
+          place_key,
+          place_name,
+          branch,
+          category,
+          city,
+          district,
+          address,
+          lat: Number(lat),
+          lng: Number(lng),
+          note,
+          visited_at,
+          created_at,
+        };
+        if (existingIdx >= 0) this.bookmarks[existingIdx] = rec;
+        else this.bookmarks.push(rec);
+      } else {
+        const [place_key, place_name, category, city, district, lat, lng, note, visited_at, created_at] =
+          values as [string, string, PlaceCategory, string, string, number, number, string, string, string];
+        const existingIdx = this.bookmarks.findIndex((b) => b.place_key === place_key);
+        rec = {
+          id: existingIdx >= 0 ? this.bookmarks[existingIdx].id : this.nextId++,
+          place_key,
+          place_name,
+          branch: "",
+          category,
+          city,
+          district,
+          address: "",
+          lat: Number(lat),
+          lng: Number(lng),
+          note,
+          visited_at,
+          created_at,
+        };
+        if (existingIdx >= 0) this.bookmarks[existingIdx] = rec;
+        else this.bookmarks.push(rec);
+      }
       return { changes: { changes: 1, lastId: rec.id } };
     }
 
@@ -143,6 +195,26 @@ export class MemoryGeoDb implements DbDatabase {
           { name: "lng" },
           { name: "source" },
           { name: "updated_at" },
+        ],
+      };
+    }
+
+    if (upper.startsWith("PRAGMA TABLE_INFO(USER_BOOKMARKS)")) {
+      return {
+        values: [
+          { name: "id" },
+          { name: "place_key" },
+          { name: "place_name" },
+          { name: "branch" },
+          { name: "category" },
+          { name: "city" },
+          { name: "district" },
+          { name: "address" },
+          { name: "lat" },
+          { name: "lng" },
+          { name: "note" },
+          { name: "visited_at" },
+          { name: "created_at" },
         ],
       };
     }

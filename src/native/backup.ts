@@ -91,14 +91,16 @@ export async function importBookmarksJson(
       const category = normalizeCategory(b.category, "culture");
       await db.run(
         `INSERT OR REPLACE INTO user_bookmarks
-         (place_key, place_name, category, city, district, lat, lng, note, visited_at, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (place_key, place_name, branch, category, city, district, address, lat, lng, note, visited_at, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           placeKey,
           placeName,
+          sanitizeText(b.branch, 64),
           category,
           sanitizeText(b.city, 64),
           sanitizeText(b.district, 64),
+          sanitizeText(b.address, 120),
           lat,
           lng,
           sanitizeText(b.note, 2000),

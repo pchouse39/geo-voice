@@ -57,6 +57,7 @@ import {
   computeBearingDeg,
   countPlaceNames,
   extractRoadHint,
+  formatAddressDisplay,
   formatCardinalDirection,
   formatDistanceWithBearing,
   isDuplicateInList,
@@ -438,6 +439,10 @@ describe("GeoVoice Capacitor offline engine", () => {
     ).toBe("東 240 m");
     expect(extractRoadHint("民族路二段212號")).toBe("民族路二段");
     expect(extractRoadHint("勝學路260巷5號3樓")).toBe("勝學路260巷");
+    expect(extractRoadHint("西門路四段15")).toBe("西門路四段");
+    expect(formatAddressDisplay("西門路四段15")).toBe("西門路四段15號");
+    expect(formatAddressDisplay("復興南路一段295巷32")).toBe("復興南路一段295巷32號");
+    expect(formatAddressDisplay("民族路二段212號")).toBe("民族路二段212號");
 
     const db = seedMemoryDb();
     await upsertPlacesTransaction(db, [
@@ -491,5 +496,11 @@ describe("GeoVoice Capacitor offline engine", () => {
     const dispFallback = buildPlaceDisplayText(withoutBranch, { isDuplicate: true, landmark });
     expect(dispFallback.title).toBe("7-Eleven（近 赤崁樓）");
     expect(dispFallback.locationText).toContain("距 赤崁樓");
+
+    // Bookmark preserves branch & address
+    await toggleBookmark(db, withBranch);
+    const savedBm = db.bookmarks.find((b) => b.place_key === withBranch.place_key);
+    expect(savedBm?.branch).toBe("民族門市");
+    expect(savedBm?.address).toBe("民族路二段212號");
   });
 });

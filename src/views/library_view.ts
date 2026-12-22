@@ -2,6 +2,7 @@ import { categoryLabel } from "../geo.js";
 import { exportBookmarksJson, importBookmarksJson, openExternalMap } from "../native/backup.js";
 import { getDatabaseStats, setSetting, toggleBookmark, updateBookmarkNote } from "../native/db.js";
 import { syncStaticDatabase } from "../native/updater.js";
+import { buildPlaceDisplayText } from "../place_display.js";
 import { refreshBookmarksInState, type AppRuntimeState } from "../state.js";
 import type { AutoSyncMode, BookmarkRecord, ThemeMode, UpdateProgress } from "../types.js";
 import { byId, showToast } from "./dom.js";
@@ -28,11 +29,26 @@ function renderBookmarkCards(
     const card = document.createElement("div");
     card.className = "place-item";
 
+    const display = buildPlaceDisplayText({
+      place_key: b.place_key,
+      name: b.place_name,
+      branch: b.branch ?? "",
+      category: b.category,
+      city: b.city,
+      district: b.district,
+      address: b.address ?? "",
+      summary: "",
+      lat: b.lat,
+      lng: b.lng,
+      source: "bookmark",
+      updated_at: b.created_at,
+    });
+
     const top = document.createElement("div");
     top.className = "place-top";
     const nameEl = document.createElement("span");
     nameEl.className = "place-name";
-    nameEl.textContent = b.place_name;
+    nameEl.textContent = display.title;
     const locEl = document.createElement("span");
     locEl.className = "place-meta";
     const catBadge = document.createElement("span");
@@ -40,10 +56,9 @@ function renderBookmarkCards(
     catBadge.dataset.cat = b.category;
     catBadge.textContent = categoryLabel(b.category);
     locEl.appendChild(catBadge);
-    const areaText = `${b.city}${b.district}`.trim();
-    if (areaText) {
+    if (display.locationText) {
       const areaSpan = document.createElement("span");
-      areaSpan.textContent = areaText;
+      areaSpan.textContent = display.locationText;
       locEl.appendChild(areaSpan);
     }
     top.append(nameEl, locEl);
@@ -88,7 +103,7 @@ function renderBookmarkCards(
     mapBtn.className = "mini-btn";
     mapBtn.textContent = "開啟地圖";
     mapBtn.addEventListener("click", () =>
-      openExternalMap({ lat: b.lat, lng: b.lng, name: b.place_name })
+      openExternalMap({ lat: b.lat, lng: b.lng, name: display.title })
     );
 
     const delBtn = document.createElement("button");

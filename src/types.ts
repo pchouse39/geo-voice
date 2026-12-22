@@ -36,9 +36,11 @@ export interface BookmarkRecord {
   id?: number;
   place_key: string;
   place_name: string;
+  branch?: string;
   category: PlaceCategory;
   city: string;
   district: string;
+  address?: string;
   lat: number;
   lng: number;
   note: string;

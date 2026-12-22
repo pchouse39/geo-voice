@@ -176,6 +176,18 @@ export interface PlaceDisplayText {
   locationText: string;
 }
 
+/**
+ * 正規化台灣地址顯示：若 OSM 門牌僅填純數字結尾（如「西門路四段15」），自動補上「號」。
+ */
+export function formatAddressDisplay(address: string): string {
+  const trimmed = address.trim();
+  if (!trimmed) return "";
+  if (/(?:路|街|道|段|巷|弄).*\d+(?:之\d+|-\d+)?$/.test(trimmed)) {
+    return `${trimmed}號`;
+  }
+  return trimmed;
+}
+
 export function buildPlaceDisplayText(
   place: PlaceRecord,
   options?: {
@@ -185,7 +197,8 @@ export function buildPlaceDisplayText(
 ): PlaceDisplayText {
   const name = place.name.trim();
   const branch = (place.branch ?? "").trim();
-  const address = (place.address ?? "").trim();
+  const rawAddress = (place.address ?? "").trim();
+  const address = formatAddressDisplay(rawAddress);
   const isDup = Boolean(options?.isDuplicate);
   const generic = isGenericPlaceName(name);
   const landmark = options?.landmark ?? null;
@@ -193,8 +206,8 @@ export function buildPlaceDisplayText(
   let title = name;
   if (branch && !name.includes(branch)) {
     title = `${name} · ${branch}`;
-  } else if (address && (isDup || generic)) {
-    const road = extractRoadHint(address);
+  } else if (rawAddress && (isDup || generic)) {
+    const road = extractRoadHint(rawAddress);
     if (road && !name.includes(road)) {
       title = `${name}（${road}）`;
     }
@@ -206,7 +219,7 @@ export function buildPlaceDisplayText(
   let locationText = "";
   if (address) {
     locationText = [cityDistrict, address].filter(Boolean).join(" ");
-  } else if (landmark && (isDup || generic || !address)) {
+  } else if (landmark && (isDup || generic || !rawAddress)) {
     locationText = cityDistrict
       ? `${cityDistrict} · 距 ${landmark.name} ${formatDistance(landmark.distanceM)}`
       : `距 ${landmark.name} ${formatDistance(landmark.distanceM)}`;
