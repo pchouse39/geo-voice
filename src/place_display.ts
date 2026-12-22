@@ -188,6 +188,29 @@ export function formatAddressDisplay(address: string): string {
   return trimmed;
 }
 
+const BRAND_PREFIXES: Array<[RegExp, RegExp]> = [
+  [/全家/i, /^全家(?:便利商店)?\s*/],
+  [/7-Eleven|7-ELEVEN|統一超商/i, /^(?:7-Eleven|7-ELEVEN|統一超商)\s*/i],
+  [/萊爾富|Hi-Life/i, /^(?:萊爾富|Hi-Life)\s*/i],
+  [/OK超商|OK便利商店|OKmart/i, /^(?:OK超商|OK便利商店|OKmart|OK)\s*/i],
+  [/蝦皮店到店/i, /^蝦皮店到店\s*/],
+];
+
+/**
+ * 移除門市名稱中與主標題重複的品牌前綴（例如「全家便利商店」搭配「全家芳苑王功店」→「芳苑王功店」）。
+ */
+export function normalizeBranchDisplay(name: string, branch: string): string {
+  const cleanBranch = branch.trim();
+  if (!cleanBranch) return "";
+  for (const [brandRe, prefixRe] of BRAND_PREFIXES) {
+    if (brandRe.test(name)) {
+      const stripped = cleanBranch.replace(prefixRe, "").trim();
+      if (stripped.length >= 2) return stripped;
+    }
+  }
+  return cleanBranch;
+}
+
 export function buildPlaceDisplayText(
   place: PlaceRecord,
   options?: {
@@ -196,7 +219,7 @@ export function buildPlaceDisplayText(
   }
 ): PlaceDisplayText {
   const name = place.name.trim();
-  const branch = (place.branch ?? "").trim();
+  const branch = normalizeBranchDisplay(name, place.branch ?? "");
   const rawAddress = (place.address ?? "").trim();
   const address = formatAddressDisplay(rawAddress);
   const isDup = Boolean(options?.isDuplicate);

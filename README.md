@@ -1,11 +1,11 @@
 # GeoVoice（Capacitor 純單機離線導遊與 GPS 搜尋版）
 
-100% 離線運行、零 Gemini API Key、零雲端後端（無 Cloudflare／無外部 AI 依賴）之純單機 Android APK 應用。採用 **Capacitor 8 ＋ WebView ＋ 預載 SQLite ＋ Android 原生 TTS** 架構，內建全台灣本島與離島共 49008 筆文化景點與生活補給點位（含 8471 筆門市分站與 14674 筆路名地址）及完整 368 鄉鎮區錨點，支援「即時 GPS 探索比對」、「全台離線關鍵字搜尋」與「有網路時雙軌手動／自動圖資更新」。
+100% 離線運行、零 Gemini API Key、零雲端後端（無 Cloudflare／無外部 AI 依賴）之純單機 Android APK 應用。採用 **Capacitor 8 ＋ WebView ＋ 預載 SQLite ＋ Android 原生 TTS** 架構，內建全台灣本島與離島共 49008 筆文化景點與生活補給點位（含 8966 筆門市分站與 15040 筆路名地址）及完整 368 鄉鎮區錨點，支援「即時 GPS 探索比對」、「全台離線關鍵字搜尋」與「有網路時雙軌手動／自動圖資更新」。
 
 ## 核心特色
 
 1. **預載 SQLite 離線資料庫（手機本地儲存）**：
-   - 透過 [build_offline_db.py](scripts/build_offline_db.py) 於打包階段預編譯 `geovoice_offline.db`，收錄 49008 筆文化景點／公園／市場／便利商店／車站／醫院／加油站（含 8471 筆 `branch` 門市名與 14674 筆 `address` 地址）及全台完整 368 鄉鎮區定位索引。
+   - 透過 [build_offline_db.py](scripts/build_offline_db.py) 於打包階段預編譯 `geovoice_offline.db`，收錄 49008 筆文化景點／公園／市場／便利商店／車站／醫院／加油站（含 8966 筆 `branch` 門市名與 15040 筆 `address` 地址）及全台完整 368 鄉鎮區定位索引。
    - 建立複合空間索引 `(category, lat, lng)`、`branch` 索引、SQL 預排序截斷、`ESCAPE '\'` 萬用字元跳脫與交易互斥鎖；採多列分批原子寫入（每批 75 筆，`ON CONFLICT DO UPDATE` 保留非空 `branch`/`address`/`summary`），並將 `places` 與個人 `user_bookmarks` 嚴格隔離。
 2. **離線「探索」與「搜尋 ＋ GPS 距離比對」雙核心**（[src/app_controller.ts](src/app_controller.ts)、[src/guide_engine.ts](src/guide_engine.ts)）：
    - **探索分頁**：頂部整合啟動按鍵，定位後直接顯示離線判定之「縣市鄉鎮 · 最近地標」；支援 `500 m`／`1 km`／`3 km` 切換與 2026 至 2027 年台灣假日行事曆 4 點導覽卡（免 API Key）。
@@ -62,7 +62,8 @@ GEO-VOICE/
 │       ├── tts.ts                        # Android 原生離線 TTS 與結束事件監聽
 │       └── backup.ts                     # 收藏 JSON 匯出匯入（Cache／Blob 下載與輸入驗證）及 geo: 外開地圖
 ├── scripts/
-│   ├── etl_osm_data.py                   # 全台 20 區 OSM 離線資料 ETL 腳本
+│   ├── etl_osm_data.py                   # 全台 20 區 OSM 離線資料 ETL 腳本（含延伸標籤與 --mode enrich）
+│   ├── enrich_cvs_stores.py              # 超商多源門市與地址離線補齊與衝突仲裁腳本
 │   ├── build_offline_db.py               # 預載 SQLite geovoice_offline.db 建置腳本
 │   ├── test_etl_osm_data.py              # Python ETL 與 DB 建置單元測試
 │   ├── build-web.mjs                     # 產生 .db 並以 esbuild 打包至 dist/

@@ -144,8 +144,20 @@ def classify_attraction_tags(tags: Dict[str, str]) -> Tuple[Optional[str], str]:
 def extract_location_extras(tags: Dict[str, str], name: str) -> Dict[str, str]:
     """從 OSM tags 擷取精簡可選位置資訊：b(門市)、a(路名門牌)、d(行政區)、ci(縣市)。"""
     extras: Dict[str, str] = {}
-    branch = (tags.get("branch") or tags.get("name:branch") or "").strip()
-    if branch and branch != name and branch not in name:
+    branch = ""
+    for key in ("branch", "name:branch", "operator:branch", "addr:housename", "official_name", "alt_name"):
+        cand = (tags.get(key) or "").strip()
+        if not cand or cand == name or cand in name:
+            continue
+        if key in ("official_name", "alt_name") and not any(
+            tok in cand for tok in ("門市", "店", "站", "講堂", "教會", "分館")
+        ):
+            continue
+        if key == "addr:housename" and not any(tok in cand for tok in ("門市", "店")):
+            continue
+        branch = cand
+        break
+    if branch:
         extras["b"] = branch[:48]
 
     street = (tags.get("addr:street") or "").strip()

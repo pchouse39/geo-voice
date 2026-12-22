@@ -61,6 +61,7 @@ import {
   formatCardinalDirection,
   formatDistanceWithBearing,
   isDuplicateInList,
+  normalizeBranchDisplay,
   resolveReferenceLandmark,
 } from "../src/place_display.js";
 import { nextThemeMode, normalizeThemeMode, themeModeLabel } from "../src/theme.js";
@@ -443,6 +444,8 @@ describe("GeoVoice Capacitor offline engine", () => {
     expect(formatAddressDisplay("西門路四段15")).toBe("西門路四段15號");
     expect(formatAddressDisplay("復興南路一段295巷32")).toBe("復興南路一段295巷32號");
     expect(formatAddressDisplay("民族路二段212號")).toBe("民族路二段212號");
+    expect(normalizeBranchDisplay("全家便利商店", "全家芳苑王功店")).toBe("芳苑王功店");
+    expect(normalizeBranchDisplay("7-Eleven", "民族門市")).toBe("民族門市");
 
     const db = seedMemoryDb();
     await upsertPlacesTransaction(db, [

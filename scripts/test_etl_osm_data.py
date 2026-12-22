@@ -143,5 +143,46 @@ class TestBuildOfflineDb(unittest.TestCase):
         )
 
 
+class TestEnrichCvsStores(unittest.TestCase):
+    def test_rejects_corporate_sequence_branch_and_normalizes_brand_prefixes(self):
+        import enrich_cvs_stores as ec
+
+        self.assertTrue(ec.is_corporate_seq_branch("屏東縣第二二六分公司"))
+        self.assertTrue(ec.is_corporate_seq_branch("第五二七八分公司"))
+        self.assertEqual(ec.normalize_branch_name("7-eleven", "屏東縣第二二六分公司"), "")
+        self.assertEqual(ec.normalize_branch_name("7-eleven", "千翔"), "千翔門市")
+        self.assertEqual(ec.normalize_branch_name("familymart", "全家芳苑王功店"), "芳苑王功店")
+        self.assertEqual(ec.normalize_branch_name("okmart", "桃園文中東分公司"), "桃園文中東店")
+
+    def test_extracts_address_keys_with_chinese_numerals_and_multidoor(self):
+        import enrich_cvs_stores as ec
+
+        city, dist, keys = ec.extract_address_keys("台北市中正區忠孝東路二段311、313號1樓")
+        self.assertEqual((city, dist), ("臺北市", "中正區"))
+        self.assertIn("忠孝東路2段311", keys)
+        self.assertIn("忠孝東路2段313", keys)
+
+    def test_arbitrates_conflicts_and_fills_missing_branch_and_address(self):
+        import enrich_cvs_stores as ec
+
+        townships = [{"city": "臺北市", "district": "中正區", "lat": 25.0324, "lng": 121.5183}]
+        pois = [
+            {"n": "7-Eleven", "c": "convenience", "lat": 25.04, "lng": 121.52, "a": "許昌街17", "ci": "臺北市", "d": "中正區"},
+            {"n": "7-Eleven", "c": "convenience", "lat": 25.041, "lng": 121.521, "b": "既有門市", "a": "館前路1", "ci": "臺北市", "d": "中正區"},
+            {"n": "全家便利商店", "c": "convenience", "lat": 25.042, "lng": 121.522, "b": "全家測試店", "ci": "臺北市", "d": "中正區"},
+        ]
+        cojad = [
+            {"brand": "7-eleven", "branch": "千翔門市", "core": "千翔", "city": "臺北市", "district": "中正區", "address": "許昌街17號", "addr_keys": ["許昌街17"]},
+            {"brand": "7-eleven", "branch": "新名門市", "core": "新名", "city": "臺北市", "district": "中正區", "address": "館前路1號", "addr_keys": ["館前路1"]},
+            {"brand": "familymart", "branch": "測試店", "core": "測試", "city": "臺北市", "district": "中正區", "address": "公園路10號", "addr_keys": ["公園路10"]},
+        ]
+        updated, stats = ec.enrich_pois_with_external_sources(pois, townships, cojad, [])
+        self.assertEqual(updated[0]["b"], "千翔門市")
+        self.assertEqual(updated[1]["b"], "既有門市")  # keeps OSM on conflict
+        self.assertEqual(stats["branch_conflict_kept_osm"], 1)
+        self.assertEqual(updated[2]["b"], "測試店")
+        self.assertEqual(updated[2]["a"], "公園路10號")
+
+
 if __name__ == "__main__":
     unittest.main()
