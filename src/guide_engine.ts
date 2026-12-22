@@ -1,4 +1,5 @@
 import { categoryLabel, formatDistance } from "./geo.js";
+import { buildPlaceDisplayText, formatAddressDisplay } from "./place_display.js";
 import type { GuideSummary, PlaceRecord, TownshipRecord } from "./types.js";
 
 // 台灣 2026–2027 國定假日（YYYY-MM-DD），免連網離線判別假日模式
@@ -75,36 +76,39 @@ export function buildOfflineGuide(params: {
   const baseArea = params.township
     ? `${params.township.city} ${params.township.district}`
     : "目前所在區域";
+  const labelFor = (p: PlaceRecord) => buildPlaceDisplayText(p).title;
+
   const anchorPlace = nearestCulture ?? params.places[0] ?? null;
-  const areaLabel = anchorPlace ? `${baseArea} · ${anchorPlace.name}周邊` : baseArea;
+  const areaLabel = anchorPlace ? `${baseArea} · ${labelFor(anchorPlace)}周邊` : baseArea;
 
   const topCulturesText =
     cultures.length > 0
       ? cultures
           .slice(0, 3)
-          .map((c) => `${c.name}（${formatDistance(c.distanceM ?? 0)}）`)
+          .map((c) => `${labelFor(c)}（${formatDistance(c.distanceM ?? 0)}）`)
           .join("、")
       : `半徑 ${formatDistance(params.radiusM)} 內無標註古蹟或廟宇，建議放寬搜尋半徑或檢視公園綠地。`;
 
+  const nearestCultureAddr = nearestCulture?.address ? formatAddressDisplay(nearestCulture.address) : "";
   const highlightDetail = nearestCulture
     ? nearestCulture.summary ||
-      `${nearestCulture.name}屬於${categoryLabel(nearestCulture.category)}，距離約 ${formatDistance(nearestCulture.distanceM ?? 0)}${nearestCulture.address ? `（${nearestCulture.address}）` : ""}。`
+      `${labelFor(nearestCulture)}屬於${categoryLabel(nearestCulture.category)}，距離約 ${formatDistance(nearestCulture.distanceM ?? 0)}${nearestCultureAddr ? `（${nearestCultureAddr}）` : ""}。`
     : `目前手機資料庫收錄附近共 ${params.places.length} 處生活補給與公共設施。`;
 
   const parkOrMarket = parks[0] ?? markets[0] ?? null;
   const walkAdvice = parkOrMarket
-    ? `${calendarLabel}（${walkBadge}），可串聯 ${parkOrMarket.name}（${formatDistance(parkOrMarket.distanceM ?? 0)}）安排輕鬆步行路線。`
+    ? `${calendarLabel}（${walkBadge}），可串聯 ${labelFor(parkOrMarket)}（${formatDistance(parkOrMarket.distanceM ?? 0)}）安排輕鬆步行路線。`
     : `${calendarLabel}（${walkBadge}），周邊街區適合依個人步調自由探索。`;
 
   const supplyList: string[] = [];
   if (transits[0]) {
-    supplyList.push(`${transits[0].name}（${formatDistance(transits[0].distanceM ?? 0)}）`);
+    supplyList.push(`${labelFor(transits[0])}（${formatDistance(transits[0].distanceM ?? 0)}）`);
   }
   const convenience = params.places.find((p) => p.category === "convenience");
   if (convenience) {
-    supplyList.push(`${convenience.name}（${formatDistance(convenience.distanceM ?? 0)}）`);
+    supplyList.push(`${labelFor(convenience)}（${formatDistance(convenience.distanceM ?? 0)}）`);
   } else if (nearestSupply && nearestSupply !== transits[0]) {
-    supplyList.push(`${nearestSupply.name}（${formatDistance(nearestSupply.distanceM ?? 0)}）`);
+    supplyList.push(`${labelFor(nearestSupply)}（${formatDistance(nearestSupply.distanceM ?? 0)}）`);
   }
   const supplyText =
     supplyList.length > 0
@@ -121,7 +125,7 @@ export function buildOfflineGuide(params: {
   const ttsParts = [`目前位於${baseArea}，屬於${districtVibe}。`];
   if (nearestCulture) {
     ttsParts.push(
-      `最近亮點為${nearestCulture.name}，距離約 ${formatDistance(nearestCulture.distanceM ?? 0)}。`
+      `最近亮點為${labelFor(nearestCulture)}，距離約 ${formatDistance(nearestCulture.distanceM ?? 0)}。`
     );
   }
   if (supplyList[0]) {

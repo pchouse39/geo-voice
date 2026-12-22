@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import datetime
 import json
+import re
 import ssl
 import time
 import urllib.parse
@@ -61,7 +62,47 @@ TAIWAN_CITY_BBOXES: Dict[str, Tuple[str, str]] = {
     "lienchiang": ("連江縣", "25.930,119.900,26.400,120.550"),
 }
 
-USER_AGENT = "GeoVoice-ETL/3.2 (https://github.com/pchouse39/geo-voice)"
+USER_AGENT = "GeoVoice-ETL/3.4 (https://github.com/pchouse39/geo-voice)"
+
+TAIWAN_CITIES = {
+    "臺北市", "新北市", "基隆市", "桃園市", "新竹市", "新竹縣", "苗栗縣",
+    "臺中市", "彰化縣", "南投縣", "雲林縣", "嘉義市", "嘉義縣",
+    "臺南市", "高雄市", "屏東縣", "宜蘭縣", "花蓮縣", "臺東縣",
+    "澎湖縣", "金門縣", "連江縣",
+}
+
+TRANSIT_EXIT_RE = re.compile(r"^\d+號?(?:出)?入口$|^出入口\d*$|^出口\d*$|^[A-Z]?\d+出口$|\d+號出口$")
+
+BRAND_NORM: Dict[Tuple[str, str], str] = {
+    ("fuel", "CPC"): "台灣中油",
+    ("fuel", "中油"): "台灣中油",
+    ("fuel", "中油加油站"): "台灣中油",
+    ("convenience", "OK"): "OK超商",
+    ("convenience", "OK便利商店"): "OK超商",
+    ("convenience", "全家"): "全家便利商店",
+}
+
+ALLOWED_TOURISM_REGEX = "^(attraction|museum|monument|memorial|viewpoint|artwork|theme_park)$"
+ALLOWED_TOURISM_SET = {"attraction", "museum", "monument", "memorial", "viewpoint", "artwork", "theme_park"}
+
+_HISTORIC_LABELS = {
+    "monument": "歷史紀念碑／古蹟",
+    "memorial": "紀念設施",
+    "castle": "城堡／古城",
+    "ruins": "歷史遺址",
+    "archaeological_site": "考古遺址",
+    "building": "歷史建築",
+    "shrine": "神社遺蹟",
+}
+_TOURISM_LABELS = {
+    "museum": "博物館／展館",
+    "attraction": "觀光景點",
+    "viewpoint": "觀景台",
+    "artwork": "公共藝術",
+    "theme_park": "主題園區",
+    "monument": "紀念地標",
+    "memorial": "紀念館／碑",
+}
 
 
 def create_compatible_ssl_context() -> ssl.SSLContext:
@@ -109,17 +150,22 @@ def query_overpass(query: str, city_label: str, kind_label: str) -> Optional[Dic
 
 def classify_poi_tags(tags: Dict[str, str]) -> Tuple[Optional[str], str]:
     """將 Overpass 生活補給與交通標籤歸類為 convenience / fuel / hospital / transit。"""
-    name = (tags.get("name") or tags.get("name:zh") or tags.get("brand") or "").strip()
+    raw_name = (tags.get("name") or tags.get("name:zh") or tags.get("brand") or "").strip()
     if tags.get("shop") == "convenience":
-        return "convenience", name or "便利商店"
+        name = raw_name or "便利商店"
+        return "convenience", BRAND_NORM.get(("convenience", name), name)
     if tags.get("amenity") == "fuel":
-        return "fuel", name or "加油站"
+        name = raw_name or "加油站"
+        return "fuel", BRAND_NORM.get(("fuel", name), name)
     if tags.get("amenity") == "hospital":
-        return "hospital", name or "醫院"
-    if tags.get("railway") or tags.get("station"):
-        if not name:
+        return "hospital", raw_name or "醫院"
+    if (
+        tags.get("railway") in ("station", "halt")
+        or tags.get("station") in ("subway", "light_rail")
+    ):
+        if not raw_name or TRANSIT_EXIT_RE.search(raw_name):
             return None, ""
-        return "transit", name
+        return "transit", raw_name
     return None, ""
 
 
@@ -134,11 +180,37 @@ def classify_attraction_tags(tags: Dict[str, str]) -> Tuple[Optional[str], str]:
         return "market", name
     if (
         tags.get("historic")
-        or tags.get("tourism")
+        or tags.get("tourism") in ALLOWED_TOURISM_SET
         or tags.get("amenity") in ("place_of_worship", "arts_centre", "theatre")
     ):
         return "culture", name
     return None, ""
+
+
+def build_tag_summary(tags: Dict[str, str]) -> str:
+    desc = (tags.get("description") or "").strip()
+    if desc:
+        return desc[:100]
+    parts: List[str] = []
+    hist = (tags.get("historic") or "").strip()
+    tour = (tags.get("tourism") or "").strip()
+    amen = (tags.get("amenity") or "").strip()
+    if hist in _HISTORIC_LABELS:
+        parts.append(_HISTORIC_LABELS[hist])
+    elif tour in _TOURISM_LABELS:
+        parts.append(_TOURISM_LABELS[tour])
+    elif amen == "place_of_worship":
+        parts.append("宗教廟宇／教堂")
+    elif amen == "arts_centre":
+        parts.append("藝文中心")
+    elif amen == "theatre":
+        parts.append("展演劇場")
+    elif amen == "hospital" and tags.get("emergency") == "yes":
+        parts.append("附設急診服務")
+    deity = (tags.get("deity") or "").strip()
+    if deity:
+        parts.append(f"主祀 {deity}")
+    return " · ".join(parts)[:100]
 
 
 def extract_location_extras(tags: Dict[str, str], name: str) -> Dict[str, str]:
@@ -172,8 +244,12 @@ def extract_location_extras(tags: Dict[str, str], name: str) -> Dict[str, str]:
         extras["d"] = district[:24]
 
     city = (tags.get("addr:city") or "").strip().replace("台", "臺")
-    if city:
+    if city in TAIWAN_CITIES:
         extras["ci"] = city[:24]
+
+    summary = build_tag_summary(tags)
+    if summary:
+        extras["s"] = summary
 
     return extras
 
@@ -201,7 +277,7 @@ def fetch_osm_pois_by_city(city_key: str) -> List[Dict[str, Any]]:
         f'nwr["shop"="convenience"]({bbox});'
         f'nwr["amenity"="fuel"]({bbox});'
         f'nwr["amenity"="hospital"]["name"]({bbox});'
-        f'nwr["railway"~"^(station|halt|subway_entrance)$"]["name"]({bbox});'
+        f'nwr["railway"~"^(station|halt)$"]["name"]({bbox});'
         f'nwr["station"~"^(subway|light_rail)$"]["name"]({bbox});'
         f");out center;"
     )
@@ -293,7 +369,7 @@ def merge_compact_records(
         else:
             target = by_key[key]
             changed = False
-            for opt_key in ("b", "a", "d", "ci"):
+            for opt_key in ("b", "a", "d", "ci", "s"):
                 new_val = str(item.get(opt_key) or "").strip()
                 if new_val and not str(target.get(opt_key) or "").strip():
                     target[opt_key] = new_val
@@ -409,8 +485,8 @@ def run_enrich() -> Tuple[int, int, int, int]:
     print(f"POI 位置欄位補齊完成：新增 {poi_added} 筆、補齊 {poi_enriched} 筆，總計 {len(poi_merged)} 筆。", flush=True)
 
     attr_queries = [
-        ("北部景點/廟宇/公園/市場(addr)", f'[out:json][timeout:90];(nwr["historic"]["name"]["addr:street"](24.40,120.75,25.35,122.10);nwr["tourism"]["name"]["addr:street"](24.40,120.75,25.35,122.10);nwr["amenity"~"^(place_of_worship|marketplace|arts_centre|theatre)$"]["name"]["addr:street"](24.40,120.75,25.35,122.10);nwr["leisure"="park"]["name"]["addr:street"](24.40,120.75,25.35,122.10););out center;'),
-        ("中南部與東離島景點/廟宇/公園/市場(addr)", f'[out:json][timeout:90];(nwr["historic"]["name"]["addr:street"](21.80,118.10,24.45,121.80);nwr["tourism"]["name"]["addr:street"](21.80,118.10,24.45,121.80);nwr["amenity"~"^(place_of_worship|marketplace|arts_centre|theatre)$"]["name"]["addr:street"](21.80,118.10,24.45,121.80);nwr["leisure"="park"]["name"]["addr:street"](21.80,118.10,24.45,121.80););out center;'),
+        ("北部景點/廟宇/公園/市場(addr)", f'[out:json][timeout:90];(nwr["historic"]["name"]["addr:street"](24.40,120.75,25.35,122.10);nwr["tourism"~"{ALLOWED_TOURISM_REGEX}"]["name"]["addr:street"](24.40,120.75,25.35,122.10);nwr["amenity"~"^(place_of_worship|marketplace|arts_centre|theatre)$"]["name"]["addr:street"](24.40,120.75,25.35,122.10);nwr["leisure"="park"]["name"]["addr:street"](24.40,120.75,25.35,122.10););out center;'),
+        ("中南部與東離島景點/廟宇/公園/市場(addr)", f'[out:json][timeout:90];(nwr["historic"]["name"]["addr:street"](21.80,118.10,24.45,121.80);nwr["tourism"~"{ALLOWED_TOURISM_REGEX}"]["name"]["addr:street"](21.80,118.10,24.45,121.80);nwr["amenity"~"^(place_of_worship|marketplace|arts_centre|theatre)$"]["name"]["addr:street"](21.80,118.10,24.45,121.80);nwr["leisure"="park"]["name"]["addr:street"](21.80,118.10,24.45,121.80););out center;'),
     ]
 
     attr_incoming: List[Dict[str, Any]] = []

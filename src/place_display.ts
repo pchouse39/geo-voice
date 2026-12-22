@@ -33,7 +33,16 @@ const GENERIC_LANDMARK_NAMES = new Set([
   "福德宮",
   "土地公廟",
   "土地公",
+  "廟",
+  "公園",
+  "市場",
 ]);
+
+const TRANSIT_EXIT_RE = /^\d+號?(?:出)?入口$|^出入口\d*$|^出口\d*$|^[A-Z]?\d+出口$|\d+號出口$/;
+
+function isInvalidLandmarkName(name: string): boolean {
+  return GENERIC_LANDMARK_NAMES.has(name) || TRANSIT_EXIT_RE.test(name);
+}
 
 const LANDMARK_PRIORITY: Partial<Record<PlaceCategory, number>> = {
   transit: 1,
@@ -148,7 +157,7 @@ export function resolveReferenceLandmark(
     if (cand.place_key === place.place_key) continue;
     const candName = cand.name.trim();
     if (!candName || candName.toLowerCase() === baseName) continue;
-    if (GENERIC_LANDMARK_NAMES.has(candName)) continue;
+    if (isInvalidLandmarkName(candName)) continue;
 
     const prio = LANDMARK_PRIORITY[cand.category];
     if (!prio) continue;

@@ -31,6 +31,7 @@ import {
   haversineDistanceM,
   isValidCoord,
   normalizeCategory,
+  normalizeTaiwanCity,
   resolveOfflineTownship,
 } from "../src/geo.js";
 import { buildOfflineGuide, isTaiwanHolidayOrWeekend } from "../src/guide_engine.js";
@@ -446,6 +447,9 @@ describe("GeoVoice Capacitor offline engine", () => {
     expect(formatAddressDisplay("民族路二段212號")).toBe("民族路二段212號");
     expect(normalizeBranchDisplay("全家便利商店", "全家芳苑王功店")).toBe("芳苑王功店");
     expect(normalizeBranchDisplay("7-Eleven", "民族門市")).toBe("民族門市");
+    expect(normalizeTaiwanCity("台北市")).toBe("臺北市");
+    expect(normalizeTaiwanCity("Hualien City")).toBe("");
+    expect(normalizeTaiwanCity("吉安鄉")).toBe("");
 
     const db = seedMemoryDb();
     await upsertPlacesTransaction(db, [
@@ -505,5 +509,36 @@ describe("GeoVoice Capacitor offline engine", () => {
     const savedBm = db.bookmarks.find((b) => b.place_key === withBranch.place_key);
     expect(savedBm?.branch).toBe("民族門市");
     expect(savedBm?.address).toBe("民族路二段212號");
+
+    // Landmark disambiguation must skip isolated subway exits
+    const withExit = [
+      ...db.places,
+      {
+        place_key: "transit|22.9978|120.2038|1號出入口",
+        name: "1號出入口",
+        category: "transit" as const,
+        city: "臺南市",
+        district: "中西區",
+        address: "",
+        summary: "",
+        lat: 22.9978,
+        lng: 120.2038,
+        source: "test",
+        updated_at: "2026-12-22T00:00:00Z",
+      },
+    ];
+    expect(resolveReferenceLandmark(withoutBranch, withExit, 600)?.name).toBe("赤崁樓");
+
+    // Guide engine renders branch + normalized house number
+    const guideWithBranch = buildOfflineGuide({
+      township: { city: "臺南市", district: "中西區", lat: 22.997, lng: 120.202 },
+      places: [
+        { ...withBranch, address: "西門路四段15", distanceM: 120 },
+        { ...db.places[0], summary: "", address: "西門路四段15", distanceM: 200 },
+      ],
+      radiusM: 500,
+    });
+    expect(guideWithBranch.bullets[3]).toContain("7-Eleven · 民族門市");
+    expect(guideWithBranch.bullets[1]).toContain("西門路四段15號");
   });
 });

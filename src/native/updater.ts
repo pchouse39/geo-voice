@@ -5,8 +5,10 @@ import {
   buildPlaceKey,
   isValidCoord,
   normalizeCategory,
+  normalizeTaiwanCity,
   resolveNearestTownshipFast,
 } from "../geo.js";
+import { formatAddressDisplay } from "../place_display.js";
 import type {
   DataManifest,
   DbDatabase,
@@ -155,6 +157,7 @@ interface CompactRecord {
   a?: string;
   d?: string;
   ci?: string;
+  s?: string;
 }
 
 async function toPlaceRows(
@@ -192,11 +195,12 @@ async function toPlaceRows(
     seenKeys.add(placeKey);
 
     const resolved = resolveNearestTownshipFast(lat, lng, townships);
-    const osmCity = String(item.ci ?? "").trim().replace(/台/g, "臺");
+    const osmCity = normalizeTaiwanCity(item.ci);
     const osmDist = String(item.d ?? "").trim();
     const rawBranch = String(item.b ?? "").trim();
     const branch = rawBranch && rawBranch !== name && !name.includes(rawBranch) ? rawBranch : "";
-    const address = String(item.a ?? "").trim();
+    const address = formatAddressDisplay(String(item.a ?? ""));
+    const summary = String(item.s ?? "").trim();
     rows.push({
       place_key: placeKey,
       name,
@@ -205,7 +209,7 @@ async function toPlaceRows(
       city: osmCity || resolved?.city || "",
       district: osmDist || resolved?.district || "",
       address,
-      summary: "",
+      summary,
       lat,
       lng,
       source,
@@ -356,10 +360,56 @@ interface OverpassElement {
   tags?: Record<string, string>;
 }
 
+const TRANSIT_EXIT_RE = /^\d+號?(?:出)?入口$|^出入口\d*$|^出口\d*$|^[A-Z]?\d+出口$|\d+號出口$/;
+
+function normalizeBrandName(category: PlaceCategory, rawName: string): string {
+  const n = rawName.trim();
+  if (category === "fuel" && (n === "CPC" || n === "中油" || n === "中油加油站")) return "台灣中油";
+  if (category === "convenience" && (n === "OK" || n === "OK便利商店")) return "OK超商";
+  if (category === "convenience" && n === "全家") return "全家便利商店";
+  return n;
+}
+
+function buildTagSummary(tags: Record<string, string>, category: PlaceCategory): string {
+  if (tags.description?.trim()) return tags.description.trim().slice(0, 120);
+  const parts: string[] = [];
+  if (category === "culture") {
+    const hMap: Record<string, string> = {
+      monument: "歷史紀念碑／古蹟",
+      memorial: "紀念設施",
+      castle: "城堡／古城",
+      ruins: "歷史遺址",
+      archaeological_site: "考古遺址",
+      building: "歷史建築",
+      shrine: "神社遺蹟",
+    };
+    const tMap: Record<string, string> = {
+      museum: "博物館／展館",
+      attraction: "觀光景點",
+      viewpoint: "觀景台",
+      artwork: "公共藝術",
+      theme_park: "主題園區",
+      monument: "紀念地標",
+      memorial: "紀念館／碑",
+    };
+    if (tags.historic && hMap[tags.historic]) parts.push(hMap[tags.historic]);
+    else if (tags.tourism && tMap[tags.tourism]) parts.push(tMap[tags.tourism]);
+    else if (tags.amenity === "place_of_worship") parts.push("宗教廟宇／教堂");
+    else if (tags.amenity === "arts_centre") parts.push("藝文中心");
+    else if (tags.amenity === "theatre") parts.push("展演劇場");
+    if (tags.deity?.trim()) parts.push(`主祀 ${tags.deity.trim()}`);
+  } else if (category === "hospital" && tags.emergency === "yes") {
+    parts.push("附設急診服務");
+  }
+  return parts.join(" · ");
+}
+
 function classifyOverpassElement(tags: Record<string, string>): PlaceCategory | null {
   if (
     tags.historic ||
-    tags.tourism ||
+    ["attraction", "museum", "monument", "memorial", "viewpoint", "artwork", "theme_park"].includes(
+      tags.tourism || ""
+    ) ||
     tags.amenity === "place_of_worship" ||
     tags.amenity === "arts_centre" ||
     tags.amenity === "theatre"
@@ -368,7 +418,11 @@ function classifyOverpassElement(tags: Record<string, string>): PlaceCategory | 
   }
   if (tags.leisure === "park") return "park";
   if (tags.amenity === "marketplace") return "market";
-  if (tags.railway || tags.station) return "transit";
+  if (
+    (tags.railway === "station" || tags.railway === "halt" || tags.station === "subway" || tags.station === "light_rail")
+  ) {
+    return "transit";
+  }
   if (tags.amenity === "hospital") return "hospital";
   if (tags.amenity === "fuel") return "fuel";
   if (tags.shop === "convenience") return "convenience";
@@ -406,8 +460,10 @@ async function parseOverpassElements(
           : category === "hospital"
             ? "醫院"
             : "";
-    const name = (tags.name || tags["name:zh"] || tags.brand || fallbackName).trim();
-    if (!name) continue;
+    const rawName = (tags.name || tags["name:zh"] || tags.brand || fallbackName).trim();
+    if (!rawName) continue;
+    if (category === "transit" && TRANSIT_EXIT_RE.test(rawName)) continue;
+    const name = normalizeBrandName(category, rawName);
 
     const rLat = Number(elLat.toFixed(5));
     const rLng = Number(elLng.toFixed(5));
@@ -416,11 +472,13 @@ async function parseOverpassElements(
     seenKeys.add(placeKey);
 
     const township = resolveNearestTownshipFast(rLat, rLng, townships);
-    const osmCity = (tags["addr:city"] || "").trim().replace(/台/g, "臺");
+    const osmCity = normalizeTaiwanCity(tags["addr:city"]);
     const osmDist = (tags["addr:district"] || tags["addr:suburb"] || "").trim();
     const rawBranch = (tags.branch || tags["name:branch"] || "").trim();
     const branch = rawBranch && rawBranch !== name && !name.includes(rawBranch) ? rawBranch : "";
     const addrParts = [tags["addr:street"], tags["addr:housenumber"]].filter(Boolean);
+    const address = formatAddressDisplay(addrParts.join(""));
+    const summary = buildTagSummary(tags, category);
     rows.push({
       place_key: placeKey,
       name,
@@ -428,8 +486,8 @@ async function parseOverpassElements(
       category,
       city: osmCity || township?.city || "",
       district: osmDist || township?.district || "",
-      address: addrParts.join(""),
-      summary: tags.description || tags.wikipedia || "",
+      address,
+      summary,
       lat: rLat,
       lng: rLng,
       source: "overpass_local",
@@ -481,7 +539,7 @@ export async function syncLocalAreaOverpass(
   nwr["amenity"~"^(place_of_worship|arts_centre|theatre|hospital|marketplace|fuel)$"](around:${safeRadius},${safeLat},${safeLng});
   nwr["leisure"="park"]["name"](around:${safeRadius},${safeLat},${safeLng});
   nwr["shop"="convenience"](around:${safeRadius},${safeLat},${safeLng});
-  nwr["railway"~"^(station|halt|subway_entrance)$"]["name"](around:${safeRadius},${safeLat},${safeLng});
+  nwr["railway"~"^(station|halt)$"]["name"](around:${safeRadius},${safeLat},${safeLng});
   nwr["station"~"^(subway|light_rail)$"]["name"](around:${safeRadius},${safeLat},${safeLng});
 );
 out center;`.trim();

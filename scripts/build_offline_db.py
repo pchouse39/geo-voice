@@ -9,10 +9,28 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import sqlite3
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
+
+TAIWAN_CITIES = {
+    "臺北市", "新北市", "基隆市", "桃園市", "新竹市", "新竹縣", "苗栗縣",
+    "臺中市", "彰化縣", "南投縣", "雲林縣", "嘉義市", "嘉義縣",
+    "臺南市", "高雄市", "屏東縣", "宜蘭縣", "花蓮縣", "臺東縣",
+    "澎湖縣", "金門縣", "連江縣",
+}
+_ADDR_TRAILING_NUM_RE = re.compile(r"(?:路|街|道|段|巷|弄).*\d+(?:之\d+|-\d+)?$")
+
+
+def format_address_display(address: str) -> str:
+    trimmed = address.strip()
+    if not trimmed:
+        return ""
+    if _ADDR_TRAILING_NUM_RE.search(trimmed):
+        return f"{trimmed}號"
+    return trimmed
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT_DIR / "assets" / "data"
@@ -153,14 +171,16 @@ def build_sqlite_db(out_path: Path = OUT_DB_PATH) -> Dict[str, int]:
                 seen_keys.add(pkey)
 
                 fallback_city, fallback_district = resolve_nearest_township(lat, lng, townships)
-                osm_city = str(item.get("ci") or "").strip().replace("台", "臺")
+                raw_city = str(item.get("ci") or "").strip().replace("台", "臺")
+                osm_city = raw_city if raw_city in TAIWAN_CITIES else ""
                 osm_dist = str(item.get("d") or "").strip()
                 city = osm_city or fallback_city
                 district = osm_dist or fallback_district
                 branch = str(item.get("b") or "").strip()
-                address = str(item.get("a") or "").strip()
+                address = format_address_display(str(item.get("a") or ""))
+                summary = str(item.get("s") or "").strip()
 
-                rows.append((pkey, name, branch, cat, city, district, address, "", lat, lng, source_name, updated_at))
+                rows.append((pkey, name, branch, cat, city, district, address, summary, lat, lng, source_name, updated_at))
 
         append_feed(attractions, "bundled_attractions", False)
         append_feed(pois, "bundled_pois", True)

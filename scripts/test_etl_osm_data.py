@@ -49,6 +49,14 @@ class TestClassifyAttractionTags(unittest.TestCase):
             etl_osm_data.classify_attraction_tags({"name": "普通住宅", "building": "apartments"}),
             (None, ""),
         )
+        self.assertEqual(
+            etl_osm_data.classify_attraction_tags({"name": "某飯店", "tourism": "hotel"}),
+            (None, ""),
+        )
+        self.assertEqual(
+            etl_osm_data.classify_attraction_tags({"name": "某民宿", "tourism": "guest_house"}),
+            (None, ""),
+        )
 
 
 class TestClassifyPoiTags(unittest.TestCase):
@@ -76,6 +84,22 @@ class TestClassifyPoiTags(unittest.TestCase):
         self.assertEqual(
             etl_osm_data.classify_poi_tags({"railway": "station"}),
             (None, ""),
+        )
+        self.assertEqual(
+            etl_osm_data.classify_poi_tags({"railway": "subway_entrance", "name": "1號出入口"}),
+            (None, ""),
+        )
+        self.assertEqual(
+            etl_osm_data.classify_poi_tags({"amenity": "fuel", "name": "CPC"}),
+            ("fuel", "台灣中油"),
+        )
+        self.assertEqual(
+            etl_osm_data.classify_poi_tags({"shop": "convenience", "name": "OK"}),
+            ("convenience", "OK超商"),
+        )
+        self.assertEqual(
+            etl_osm_data.classify_poi_tags({"shop": "convenience", "name": "全家"}),
+            ("convenience", "全家便利商店"),
         )
 
 
@@ -108,6 +132,19 @@ class TestMergeCompactRecords(unittest.TestCase):
             extras,
             {"b": "民族門市", "a": "民族路二段212號", "d": "中西區", "ci": "臺南市"},
         )
+        # Rejects non-22-county addr:city & builds concise summary
+        bad_city = etl_osm_data.extract_location_extras(
+            {"addr:city": "Hualien City", "historic": "monument", "deity": "媽祖"},
+            "天后宮",
+        )
+        self.assertNotIn("ci", bad_city)
+        self.assertIn("主祀 媽祖", bad_city["s"])
+        hosp = etl_osm_data.extract_location_extras(
+            {"amenity": "hospital", "emergency": "yes", "addr:city": "吉安鄉"},
+            "醫院",
+        )
+        self.assertNotIn("ci", hosp)
+        self.assertEqual(hosp["s"], "附設急診服務")
 
 
 class TestDataVersionBump(unittest.TestCase):
@@ -141,6 +178,8 @@ class TestBuildOfflineDb(unittest.TestCase):
             build_offline_db.build_place_key("culture", 22.99745, 120.20255, "測試點"),
             "culture|22.9975|120.2026|測試點",
         )
+        self.assertEqual(build_offline_db.format_address_display("西門路四段15"), "西門路四段15號")
+        self.assertEqual(build_offline_db.format_address_display("民族路二段212號"), "民族路二段212號")
 
 
 class TestEnrichCvsStores(unittest.TestCase):
