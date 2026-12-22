@@ -11,6 +11,7 @@ export interface PlaceRecord {
   id?: number;
   place_key: string;
   name: string;
+  branch?: string;
   category: PlaceCategory;
   city: string;
   district: string;

@@ -52,6 +52,16 @@ import {
   syncLocalAreaOverpass,
   syncStaticDatabase,
 } from "../src/native/updater.js";
+import {
+  buildPlaceDisplayText,
+  computeBearingDeg,
+  countPlaceNames,
+  extractRoadHint,
+  formatCardinalDirection,
+  formatDistanceWithBearing,
+  isDuplicateInList,
+  resolveReferenceLandmark,
+} from "../src/place_display.js";
 import { nextThemeMode, normalizeThemeMode, themeModeLabel } from "../src/theme.js";
 
 function seedMemoryDb(): MemoryGeoDb {
@@ -309,7 +319,7 @@ describe("GeoVoice Capacitor offline engine", () => {
 
     const webDb = await openOfflineDatabase();
     const webTownships = await webDb.query("SELECT * FROM townships");
-    expect(webTownships.values?.length).toBe(135);
+    expect(webTownships.values?.length).toBe(368);
 
     expect(normalizeThemeMode("invalid")).toBe("auto");
     expect(nextThemeMode("auto")).toBe("light");
@@ -416,5 +426,70 @@ describe("GeoVoice Capacitor offline engine", () => {
     expect(res.phase).toBe("error");
     expect(db.settings.get("last_auto_sync_at")).toBeUndefined();
     expect(db.settings.get("data_version")?.value).toBe("2026.12.16");
+  });
+
+  it("formats bearing, branch, road hint, and reference landmark disambiguation for list cards", async () => {
+    // Bearing checks (Tainan center -> north, east, southeast)
+    expect(formatCardinalDirection(computeBearingDeg(22.99, 120.2, 23.0, 120.2))).toBe("北");
+    expect(formatCardinalDirection(computeBearingDeg(22.99, 120.2, 22.99, 120.21))).toBe("東");
+    expect(formatCardinalDirection(computeBearingDeg(22.99, 120.2, 22.98, 120.21))).toBe("東南");
+    expect(
+      formatDistanceWithBearing({ lat: 22.99, lng: 120.21, distanceM: 240, city: "臺南市" }, 22.99, 120.2)
+    ).toBe("東 240 m");
+    expect(extractRoadHint("民族路二段212號")).toBe("民族路二段");
+    expect(extractRoadHint("勝學路260巷5號3樓")).toBe("勝學路260巷");
+
+    const db = seedMemoryDb();
+    await upsertPlacesTransaction(db, [
+      {
+        place_key: "convenience|22.9971|120.2031|7-Eleven",
+        name: "7-Eleven",
+        branch: "民族門市",
+        category: "convenience",
+        city: "臺南市",
+        district: "中西區",
+        address: "民族路二段212號",
+        summary: "",
+        lat: 22.9971,
+        lng: 120.2031,
+        source: "bundled_pois",
+        updated_at: "2026-12-22T00:00:00Z",
+      },
+      {
+        place_key: "convenience|22.9979|120.2039|7-Eleven",
+        name: "7-Eleven",
+        branch: "",
+        category: "convenience",
+        city: "臺南市",
+        district: "中西區",
+        address: "",
+        summary: "",
+        lat: 22.9979,
+        lng: 120.2039,
+        source: "bundled_pois",
+        updated_at: "2026-12-22T00:00:00Z",
+      },
+    ]);
+
+    // Search matches branch name
+    const byBranch = await searchPlacesOffline(db, { keyword: "民族門市", limit: 10 });
+    expect(byBranch.some((p) => p.name === "7-Eleven" && p.branch === "民族門市")).toBe(true);
+
+    // Branch takes priority in title
+    const withBranch = db.places.find((p) => p.branch === "民族門市")!;
+    const withoutBranch = db.places.find((p) => p.name === "7-Eleven" && !p.branch)!;
+    const nameCounts = countPlaceNames(db.places);
+    expect(isDuplicateInList(withoutBranch, nameCounts)).toBe(true);
+
+    const dispBranch = buildPlaceDisplayText(withBranch, { isDuplicate: true });
+    expect(dispBranch.title).toBe("7-Eleven · 民族門市");
+    expect(dispBranch.locationText).toBe("臺南市 中西區 民族路二段212號");
+
+    // Nearest landmark fallback when branch and address are empty
+    const landmark = resolveReferenceLandmark(withoutBranch, db.places, 600);
+    expect(landmark?.name).toBe("赤崁樓");
+    const dispFallback = buildPlaceDisplayText(withoutBranch, { isDuplicate: true, landmark });
+    expect(dispFallback.title).toBe("7-Eleven（近 赤崁樓）");
+    expect(dispFallback.locationText).toContain("距 赤崁樓");
   });
 });

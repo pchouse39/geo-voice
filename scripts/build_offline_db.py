@@ -83,6 +83,7 @@ def build_sqlite_db(out_path: Path = OUT_DB_PATH) -> Dict[str, int]:
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 place_key TEXT NOT NULL UNIQUE,
                 name TEXT NOT NULL,
+                branch TEXT NOT NULL DEFAULT '',
                 category TEXT NOT NULL,
                 city TEXT NOT NULL,
                 district TEXT NOT NULL,
@@ -132,43 +133,41 @@ def build_sqlite_db(out_path: Path = OUT_DB_PATH) -> Dict[str, int]:
             ],
         )
 
-        rows: List[Tuple[str, str, str, str, str, str, str, float, float, str, str]] = []
+        rows: List[Tuple[str, str, str, str, str, str, str, str, float, float, str, str]] = []
         seen_keys = set()
 
-        for item in attractions:
-            name = str(item.get("n", "")).strip()
-            cat = str(item.get("c", "culture")).strip()
-            lat = round(float(item["lat"]), 5)
-            lng = round(float(item["lng"]), 5)
-            if not name:
-                continue
-            pkey = build_place_key(cat, lat, lng, name)
-            if pkey in seen_keys:
-                continue
-            seen_keys.add(pkey)
-            city, district = resolve_nearest_township(lat, lng, townships)
-            rows.append((pkey, name, cat, city, district, "", "", lat, lng, "bundled_attractions", updated_at))
+        def append_feed(items: List[Dict[str, Any]], source_name: str, legacy_poi: bool) -> None:
+            for item in items:
+                name = str(item.get("n", "")).strip()
+                raw_cat = str(item.get("c", "convenience" if legacy_poi else "culture")).strip()
+                cat = "convenience" if (legacy_poi and raw_cat == "market") else raw_cat
+                lat = round(float(item["lat"]), 5)
+                lng = round(float(item["lng"]), 5)
+                if not name:
+                    continue
+                pkey = build_place_key(cat, lat, lng, name)
+                if pkey in seen_keys:
+                    continue
+                seen_keys.add(pkey)
 
-        for item in pois:
-            name = str(item.get("n", "")).strip()
-            raw_cat = str(item.get("c", "convenience")).strip()
-            cat = "convenience" if raw_cat == "market" else raw_cat
-            lat = round(float(item["lat"]), 5)
-            lng = round(float(item["lng"]), 5)
-            if not name:
-                continue
-            pkey = build_place_key(cat, lat, lng, name)
-            if pkey in seen_keys:
-                continue
-            seen_keys.add(pkey)
-            city, district = resolve_nearest_township(lat, lng, townships)
-            rows.append((pkey, name, cat, city, district, "", "", lat, lng, "bundled_pois", updated_at))
+                fallback_city, fallback_district = resolve_nearest_township(lat, lng, townships)
+                osm_city = str(item.get("ci") or "").strip().replace("台", "臺")
+                osm_dist = str(item.get("d") or "").strip()
+                city = osm_city or fallback_city
+                district = osm_dist or fallback_district
+                branch = str(item.get("b") or "").strip()
+                address = str(item.get("a") or "").strip()
+
+                rows.append((pkey, name, branch, cat, city, district, address, "", lat, lng, source_name, updated_at))
+
+        append_feed(attractions, "bundled_attractions", False)
+        append_feed(pois, "bundled_pois", True)
 
         cur.executemany(
             """
             INSERT INTO places
-            (place_key, name, category, city, district, address, summary, lat, lng, source, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            (place_key, name, branch, category, city, district, address, summary, lat, lng, source, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             rows,
         )
@@ -188,14 +187,19 @@ def build_sqlite_db(out_path: Path = OUT_DB_PATH) -> Dict[str, int]:
             CREATE INDEX idx_places_category ON places(category);
             CREATE INDEX idx_places_cat_lat_lng ON places(category, lat, lng);
             CREATE INDEX idx_places_name ON places(name);
+            CREATE INDEX idx_places_branch ON places(branch);
             CREATE INDEX idx_places_city_district ON places(city, district);
             """
         )
 
         conn.commit()
         cur.execute("VACUUM")
+        with_branch = sum(1 for r in rows if r[2])
+        with_addr = sum(1 for r in rows if r[6])
         return {
             "places": len(rows),
+            "withBranch": with_branch,
+            "withAddress": with_addr,
             "townships": len(townships),
             "sizeBytes": out_path.stat().st_size,
         }
@@ -206,5 +210,5 @@ def build_sqlite_db(out_path: Path = OUT_DB_PATH) -> Dict[str, int]:
 if __name__ == "__main__":
     stats = build_sqlite_db()
     print(
-        f"預載 SQLite 資料庫建置完成：places={stats['places']} 筆，townships={stats['townships']} 筆，檔案大小={stats['sizeBytes']} bytes（{OUT_DB_PATH}）。"
+        f"預載 SQLite 資料庫建置完成：places={stats['places']} 筆（branch={stats['withBranch']}，address={stats['withAddress']}），townships={stats['townships']} 筆，檔案大小={stats['sizeBytes']} bytes（{OUT_DB_PATH}）。"
     )

@@ -77,6 +77,7 @@ function mapPlaceRow(row: Record<string, unknown>): PlaceRecord {
     id: row.id !== undefined ? Number(row.id) : undefined,
     place_key: String(row.place_key ?? ""),
     name: String(row.name ?? ""),
+    branch: String(row.branch ?? ""),
     category: normalizeCategory(row.category, "culture"),
     city: String(row.city ?? ""),
     district: String(row.district ?? ""),
@@ -118,6 +119,12 @@ let cachedDb: DbDatabase | null = null;
 let initDbPromise: Promise<DbDatabase> | null = null;
 
 async function ensureSchemaAndDefaults(adapter: DbDatabase): Promise<void> {
+  // 確保舊版手機資料庫先補上 branch 欄位，避免後續建立 idx_places_branch 索引失敗
+  const preInfo = await adapter.query(`PRAGMA table_info(places)`).catch(() => ({ values: [] }));
+  const cols = preInfo.values ?? [];
+  if (cols.length > 0 && !cols.some((c) => String(c.name) === "branch")) {
+    await adapter.execute(`ALTER TABLE places ADD COLUMN branch TEXT NOT NULL DEFAULT ''`);
+  }
   for (const stmt of SCHEMA_STATEMENTS) {
     await adapter.execute(stmt);
   }
@@ -236,7 +243,7 @@ export async function findNearbyPlaces(
   const cosScale = Math.max(0.01, Math.cos((lat * Math.PI) / 180)) ** 2;
   const sqlLimit = Math.max(limit * 4, 200);
   const params: unknown[] = [lat - latDeg, lat + latDeg, lng - lngDeg, lng + lngDeg];
-  let sql = `SELECT id, place_key, name, category, city, district, address, summary, lat, lng, source, updated_at
+  let sql = `SELECT id, place_key, name, branch, category, city, district, address, summary, lat, lng, source, updated_at
              FROM places
              WHERE lat BETWEEN ? AND ? AND lng BETWEEN ? AND ?`;
   if (categoryFilter !== "all") {
@@ -283,9 +290,9 @@ export async function searchPlacesOffline(
   if (keyword) {
     const likeVal = `%${escapeLike(keyword)}%`;
     clauses.push(
-      `(name LIKE ? ESCAPE '\\' OR city LIKE ? ESCAPE '\\' OR district LIKE ? ESCAPE '\\' OR address LIKE ? ESCAPE '\\')`
+      `(name LIKE ? ESCAPE '\\' OR branch LIKE ? ESCAPE '\\' OR city LIKE ? ESCAPE '\\' OR district LIKE ? ESCAPE '\\' OR address LIKE ? ESCAPE '\\')`
     );
-    params.push(likeVal, likeVal, likeVal, likeVal);
+    params.push(likeVal, likeVal, likeVal, likeVal, likeVal);
   }
   if (category !== "all") {
     clauses.push(`category = ?`);
@@ -302,7 +309,7 @@ export async function searchPlacesOffline(
     typeof opts.lng === "number" &&
     Number.isFinite(opts.lng);
 
-  let sql = `SELECT id, place_key, name, category, city, district, address, summary, lat, lng, source, updated_at
+  let sql = `SELECT id, place_key, name, branch, category, city, district, address, summary, lat, lng, source, updated_at
              FROM places
              WHERE ${clauses.join(" AND ")}`;
 
@@ -364,12 +371,13 @@ export async function upsertPlacesTransaction(
     let written = 0;
     for (let i = 0; i < records.length; i += UPSERT_BATCH_SIZE) {
       const chunk = records.slice(i, i + UPSERT_BATCH_SIZE);
-      const placeholders = chunk.map(() => "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").join(", ");
+      const placeholders = chunk.map(() => "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").join(", ");
       const values: unknown[] = [];
       for (const r of chunk) {
         values.push(
           r.place_key,
           r.name,
+          r.branch ?? "",
           r.category,
           r.city,
           r.district,
@@ -383,10 +391,11 @@ export async function upsertPlacesTransaction(
       }
       await db.run(
         `INSERT INTO places
-         (place_key, name, category, city, district, address, summary, lat, lng, source, updated_at)
+         (place_key, name, branch, category, city, district, address, summary, lat, lng, source, updated_at)
          VALUES ${placeholders}
          ON CONFLICT(place_key) DO UPDATE SET
            name = excluded.name,
+           branch = CASE WHEN excluded.branch <> '' THEN excluded.branch ELSE places.branch END,
            category = excluded.category,
            city = CASE WHEN excluded.city <> '' THEN excluded.city ELSE places.city END,
            district = CASE WHEN excluded.district <> '' THEN excluded.district ELSE places.district END,

@@ -1,12 +1,12 @@
 # GeoVoice（Capacitor 純單機離線導遊與 GPS 搜尋版）
 
-100% 離線運行、零 Gemini API Key、零雲端後端（無 Cloudflare／無外部 AI 依賴）之純單機 Android APK 應用。採用 **Capacitor 8 ＋ WebView ＋ 預載 SQLite ＋ Android 原生 TTS** 架構，內建全台灣本島與離島共 46934 筆文化景點與生活補給點位，支援「即時 GPS 探索比對」、「全台離線關鍵字搜尋」與「有網路時雙軌手動／自動圖資更新」。
+100% 離線運行、零 Gemini API Key、零雲端後端（無 Cloudflare／無外部 AI 依賴）之純單機 Android APK 應用。採用 **Capacitor 8 ＋ WebView ＋ 預載 SQLite ＋ Android 原生 TTS** 架構，內建全台灣本島與離島共 49008 筆文化景點與生活補給點位（含 8471 筆門市分站與 14414 筆路名地址）及完整 368 鄉鎮區錨點，支援「即時 GPS 探索比對」、「全台離線關鍵字搜尋」與「有網路時雙軌手動／自動圖資更新」。
 
 ## 核心特色
 
 1. **預載 SQLite 離線資料庫（手機本地儲存）**：
-   - 透過 [build_offline_db.py](scripts/build_offline_db.py) 於打包階段預編譯 `geovoice_offline.db`，收錄 30121 筆文化景點／公園／市場與 16813 筆便利商店／車站／醫院／加油站（合計 46934 筆）及台灣 135 區鄉鎮定位索引。
-   - 建立複合空間索引 `(category, lat, lng)`、SQL 預排序截斷、`ESCAPE '\'` 萬用字元跳脫與交易互斥鎖；採多列分批原子寫入（每批 80 筆，`ON CONFLICT DO UPDATE` 保留非空 `address`/`summary`），並將 `places` 與個人 `user_bookmarks` 嚴格隔離。
+   - 透過 [build_offline_db.py](scripts/build_offline_db.py) 於打包階段預編譯 `geovoice_offline.db`，收錄 49008 筆文化景點／公園／市場／便利商店／車站／醫院／加油站（含 8471 筆 `branch` 門市名與 14414 筆 `address` 地址）及全台完整 368 鄉鎮區定位索引。
+   - 建立複合空間索引 `(category, lat, lng)`、`branch` 索引、SQL 預排序截斷、`ESCAPE '\'` 萬用字元跳脫與交易互斥鎖；採多列分批原子寫入（每批 75 筆，`ON CONFLICT DO UPDATE` 保留非空 `branch`/`address`/`summary`），並將 `places` 與個人 `user_bookmarks` 嚴格隔離。
 2. **離線「探索」與「搜尋 ＋ GPS 距離比對」雙核心**（[src/app_controller.ts](src/app_controller.ts)、[src/guide_engine.ts](src/guide_engine.ts)）：
    - **探索分頁**：頂部整合啟動按鍵，定位後直接顯示離線判定之「縣市鄉鎮 · 最近地標」；支援 `500 m`／`1 km`／`3 km` 切換與 2026 至 2027 年台灣假日行事曆 4 點導覽卡（免 API Key）。
    - **搜尋分頁**：離線輸入關鍵字（支援一鍵清除與前綴優先排序）並搭配分類篩選全台灣資料，可隨時結合目前 GPS 座標即時排序，點擊卡片即可跨分頁同步收藏或透過 `geo:` 外開離線地圖導航。
@@ -31,9 +31,9 @@ GEO-VOICE/
 ├── assets/
 │   ├── icon.png                          # App 圖示來源
 │   └── data/
-│       ├── attractions.json              # 全台文化景點／公園／市場資料（30121 筆）
-│       ├── pois.json                     # 全台便利商店／醫院／加油站／車站資料（16813 筆）
-│       ├── tw_townships.json             # 台灣 135 區縣市鄉鎮座標索引
+│       ├── attractions.json              # 全台文化景點／公園／市場資料（32171 筆，含可選地址欄位）
+│       ├── pois.json                     # 全台便利商店／醫院／加油站／車站資料（16837 筆，含可選門市與地址）
+│       ├── tw_townships.json             # 台灣完整 368 鄉鎮區中心座標索引
 │       └── data_version.json             # 靜態圖資版本與筆數清單
 ├── public/
 │   ├── index.html                        # 嚴格 CSP 之單頁三視圖殼層（探索／搜尋／本機庫）
@@ -44,6 +44,7 @@ GEO-VOICE/
 │   ├── state.ts                          # 跨分頁集中式狀態管理
 │   ├── theme.ts                          # 日夜視覺風格切換（自動／日間／夜間）與持久化
 │   ├── geo.ts                            # Haversine 測距、ROUND_HALF_UP buildPlaceKey、共用驗證與快速鄉鎮比對
+│   ├── place_display.ts                  # 8 方位距離標記、門市／路名標題格式化與鄰近參考地標消歧
 │   ├── guide_engine.ts                   # 零 API Key 本地導覽規則引擎（含 2026–2027 假日）
 │   ├── app_controller.ts                 # 主流程編排器
 │   ├── views/

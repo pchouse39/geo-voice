@@ -3,6 +3,12 @@ import { buildOfflineGuide } from "../guide_engine.js";
 import { findNearbyPlaces, setSetting } from "../native/db.js";
 import { getCurrentGpsPosition } from "../native/location.js";
 import { isOfflineSpeaking, speakOfflineText, stopOfflineSpeech } from "../native/tts.js";
+import {
+  countPlaceNames,
+  isDuplicateInList,
+  isGenericPlaceName,
+  resolveReferenceLandmark,
+} from "../place_display.js";
 import type { AppRuntimeState } from "../state.js";
 import { themeModeLabel } from "../theme.js";
 import type { ThemeMode } from "../types.js";
@@ -90,9 +96,21 @@ export async function renderExploreView(
     return;
   }
 
+  const visiblePlaces = places.slice(0, 35);
+  const nameCounts = countPlaceNames(visiblePlaces);
   const listFrag = document.createDocumentFragment();
-  for (const p of places.slice(0, 35)) {
-    listFrag.appendChild(createPlaceCardElement(p, state, onBookmarkChanged));
+  for (const p of visiblePlaces) {
+    const isDup = isDuplicateInList(p, nameCounts);
+    const needsLandmark = (isDup || isGenericPlaceName(p.name)) && !p.branch && !p.address;
+    const landmark = needsLandmark ? resolveReferenceLandmark(p, places, 600) : null;
+    listFrag.appendChild(
+      createPlaceCardElement(p, state, onBookmarkChanged, {
+        refLat: lat,
+        refLng: lng,
+        isDuplicate: isDup,
+        landmark,
+      })
+    );
   }
   listWrap.replaceChildren(listFrag);
 }

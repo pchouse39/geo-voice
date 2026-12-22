@@ -151,6 +151,10 @@ interface CompactRecord {
   c: string;
   lat: number;
   lng: number;
+  b?: string;
+  a?: string;
+  d?: string;
+  ci?: string;
 }
 
 async function toPlaceRows(
@@ -188,13 +192,19 @@ async function toPlaceRows(
     seenKeys.add(placeKey);
 
     const resolved = resolveNearestTownshipFast(lat, lng, townships);
+    const osmCity = String(item.ci ?? "").trim().replace(/台/g, "臺");
+    const osmDist = String(item.d ?? "").trim();
+    const rawBranch = String(item.b ?? "").trim();
+    const branch = rawBranch && rawBranch !== name && !name.includes(rawBranch) ? rawBranch : "";
+    const address = String(item.a ?? "").trim();
     rows.push({
       place_key: placeKey,
       name,
+      branch,
       category: cat,
-      city: resolved?.city ?? "",
-      district: resolved?.district ?? "",
-      address: "",
+      city: osmCity || resolved?.city || "",
+      district: osmDist || resolved?.district || "",
+      address,
       summary: "",
       lat,
       lng,
@@ -406,13 +416,18 @@ async function parseOverpassElements(
     seenKeys.add(placeKey);
 
     const township = resolveNearestTownshipFast(rLat, rLng, townships);
+    const osmCity = (tags["addr:city"] || "").trim().replace(/台/g, "臺");
+    const osmDist = (tags["addr:district"] || tags["addr:suburb"] || "").trim();
+    const rawBranch = (tags.branch || tags["name:branch"] || "").trim();
+    const branch = rawBranch && rawBranch !== name && !name.includes(rawBranch) ? rawBranch : "";
     const addrParts = [tags["addr:street"], tags["addr:housenumber"]].filter(Boolean);
     rows.push({
       place_key: placeKey,
       name,
+      branch,
       category,
-      city: township?.city ?? "",
-      district: township?.district ?? "",
+      city: osmCity || township?.city || "",
+      district: osmDist || township?.district || "",
       address: addrParts.join(""),
       summary: tags.description || tags.wikipedia || "",
       lat: rLat,

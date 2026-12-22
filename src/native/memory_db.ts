@@ -31,19 +31,23 @@ export class MemoryGeoDb implements DbDatabase {
     const upper = sql.trim().toUpperCase();
     if (upper.startsWith("INSERT OR REPLACE INTO PLACES") || upper.startsWith("INSERT INTO PLACES")) {
       const preserveNonEmpty = upper.includes("ON CONFLICT");
+      const hasBranchCol = upper.includes("BRANCH");
+      const stride = hasBranchCol ? 12 : 11;
       let count = 0;
-      for (let i = 0; i + 10 < values.length; i += 11) {
+      for (let i = 0; i + (stride - 1) < values.length; i += stride) {
         const place_key = String(values[i]);
         const name = String(values[i + 1]);
-        const category = String(values[i + 2]) as PlaceCategory;
-        const city = String(values[i + 3]);
-        const district = String(values[i + 4]);
-        const address = String(values[i + 5]);
-        const summary = String(values[i + 6]);
-        const lat = Number(values[i + 7]);
-        const lng = Number(values[i + 8]);
-        const source = String(values[i + 9]);
-        const updated_at = String(values[i + 10]);
+        const branch = hasBranchCol ? String(values[i + 2]) : "";
+        const offset = hasBranchCol ? 1 : 0;
+        const category = String(values[i + 2 + offset]) as PlaceCategory;
+        const city = String(values[i + 3 + offset]);
+        const district = String(values[i + 4 + offset]);
+        const address = String(values[i + 5 + offset]);
+        const summary = String(values[i + 6 + offset]);
+        const lat = Number(values[i + 7 + offset]);
+        const lng = Number(values[i + 8 + offset]);
+        const source = String(values[i + 9 + offset]);
+        const updated_at = String(values[i + 10 + offset]);
 
         const existingIdx = this.places.findIndex((p) => p.place_key === place_key);
         const existing = existingIdx >= 0 ? this.places[existingIdx] : null;
@@ -51,6 +55,7 @@ export class MemoryGeoDb implements DbDatabase {
           id: existing ? existing.id : this.nextId++,
           place_key,
           name,
+          branch: preserveNonEmpty && !branch && existing ? (existing.branch ?? "") : branch,
           category,
           city: preserveNonEmpty && !city && existing ? existing.city : city,
           district: preserveNonEmpty && !district && existing ? existing.district : district,
@@ -121,6 +126,26 @@ export class MemoryGeoDb implements DbDatabase {
 
   async query(sql: string, values: unknown[] = []): Promise<DbQueryResult> {
     const upper = sql.trim().toUpperCase();
+
+    if (upper.startsWith("PRAGMA TABLE_INFO(PLACES)")) {
+      return {
+        values: [
+          { name: "id" },
+          { name: "place_key" },
+          { name: "name" },
+          { name: "branch" },
+          { name: "category" },
+          { name: "city" },
+          { name: "district" },
+          { name: "address" },
+          { name: "summary" },
+          { name: "lat" },
+          { name: "lng" },
+          { name: "source" },
+          { name: "updated_at" },
+        ],
+      };
+    }
 
     if (upper.includes("FROM TOWNSHIPS")) {
       return { values: this.townships.map((t) => ({ ...t })) };
@@ -198,10 +223,12 @@ export class MemoryGeoDb implements DbDatabase {
       if (upper.includes("NAME LIKE ?")) {
         const pattern = unescapeLikePattern(String(values[argIdx]));
         prefixPattern = pattern;
-        argIdx += 4;
+        const likeCount = upper.includes("BRANCH LIKE ?") ? 5 : 4;
+        argIdx += likeCount;
         filtered = filtered.filter(
           (p) =>
             p.name.toLowerCase().includes(pattern) ||
+            (p.branch ?? "").toLowerCase().includes(pattern) ||
             p.city.toLowerCase().includes(pattern) ||
             p.district.toLowerCase().includes(pattern) ||
             p.address.toLowerCase().includes(pattern)

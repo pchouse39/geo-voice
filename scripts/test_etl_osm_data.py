@@ -80,15 +80,34 @@ class TestClassifyPoiTags(unittest.TestCase):
 
 
 class TestMergeCompactRecords(unittest.TestCase):
-    def test_deduplicates_matching_category_coords_and_name(self):
+    def test_deduplicates_and_enriches_optional_location_fields(self):
         existing = [{"n": "赤崁樓", "c": "culture", "lat": 22.99741, "lng": 120.20254}]
         incoming = [
-            {"n": "赤崁樓", "c": "culture", "lat": 22.99742, "lng": 120.20253},
+            {"n": "赤崁樓", "c": "culture", "lat": 22.99742, "lng": 120.20253, "a": "民族路二段212號", "d": "中西區"},
             {"n": "祀典武廟", "c": "culture", "lat": 22.99640, "lng": 120.20200},
         ]
-        merged, added = etl_osm_data.merge_compact_records(existing, incoming)
+        merged, added, enriched = etl_osm_data.merge_compact_records(existing, incoming)
         self.assertEqual(added, 1)
+        self.assertEqual(enriched, 1)
         self.assertEqual(len(merged), 2)
+        self.assertEqual(merged[0]["a"], "民族路二段212號")
+        self.assertEqual(merged[0]["d"], "中西區")
+
+    def test_extracts_branch_address_district_city(self):
+        extras = etl_osm_data.extract_location_extras(
+            {
+                "branch": "民族門市",
+                "addr:street": "民族路二段",
+                "addr:housenumber": "212號",
+                "addr:district": "中西區",
+                "addr:city": "台南市",
+            },
+            "7-Eleven",
+        )
+        self.assertEqual(
+            extras,
+            {"b": "民族門市", "a": "民族路二段212號", "d": "中西區", "ci": "臺南市"},
+        )
 
 
 class TestDataVersionBump(unittest.TestCase):

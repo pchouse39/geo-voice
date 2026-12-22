@@ -1,11 +1,12 @@
 export const DB_NAME = "geovoice_offline";
-export const UPSERT_BATCH_SIZE = 80; // 80 * 11 = 880 params (< SQLite 999 limit)
+export const UPSERT_BATCH_SIZE = 75; // 75 * 12 = 900 params (< SQLite 999 limit)
 
 export const SCHEMA_STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS places (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     place_key TEXT NOT NULL UNIQUE,
     name TEXT NOT NULL,
+    branch TEXT NOT NULL DEFAULT '',
     category TEXT NOT NULL,
     city TEXT NOT NULL,
     district TEXT NOT NULL,
@@ -20,6 +21,7 @@ export const SCHEMA_STATEMENTS = [
   `CREATE INDEX IF NOT EXISTS idx_places_category ON places(category)`,
   `CREATE INDEX IF NOT EXISTS idx_places_cat_lat_lng ON places(category, lat, lng)`,
   `CREATE INDEX IF NOT EXISTS idx_places_name ON places(name)`,
+  `CREATE INDEX IF NOT EXISTS idx_places_branch ON places(branch)`,
   `CREATE INDEX IF NOT EXISTS idx_places_city_district ON places(city, district)`,
   `CREATE TABLE IF NOT EXISTS townships (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

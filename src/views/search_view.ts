@@ -1,5 +1,12 @@
-import { searchPlacesOffline, setSetting } from "../native/db.js";
+import { findNearbyPlaces, searchPlacesOffline, setSetting } from "../native/db.js";
 import { getCurrentGpsPosition } from "../native/location.js";
+import {
+  countPlaceNames,
+  isDuplicateInList,
+  isGenericPlaceName,
+  resolveReferenceLandmark,
+  type LandmarkHint,
+} from "../place_display.js";
 import type { AppRuntimeState } from "../state.js";
 import type { PlaceCategory } from "../types.js";
 import { byId, showToast } from "./dom.js";
@@ -40,9 +47,36 @@ export async function renderSearchView(
     return;
   }
 
+  const nameCounts = countPlaceNames(results);
+  const landmarkMap = new Map<string, LandmarkHint | null>();
+  const needingTargets = results
+    .filter((p) => (isDuplicateInList(p, nameCounts) || isGenericPlaceName(p.name)) && !p.branch && !p.address)
+    .slice(0, 20);
+
+  if (needingTargets.length > 0) {
+    await Promise.all(
+      needingTargets.map(async (target) => {
+        const pool = await findNearbyPlaces(state.db, target.lat, target.lng, 600, "all", 12).catch(
+          () => []
+        );
+        landmarkMap.set(target.place_key, resolveReferenceLandmark(target, pool, 600));
+      })
+    );
+    if (reqSeq !== searchRenderSeq) return;
+  }
+
   const frag = document.createDocumentFragment();
   for (const r of results) {
-    frag.appendChild(createPlaceCardElement(r, state, onBookmarkChanged));
+    const isDup = isDuplicateInList(r, nameCounts);
+    const landmark = landmarkMap.get(r.place_key) ?? null;
+    frag.appendChild(
+      createPlaceCardElement(r, state, onBookmarkChanged, {
+        refLat: state.currentLat,
+        refLng: state.currentLng,
+        isDuplicate: isDup,
+        landmark,
+      })
+    );
   }
   listWrap.replaceChildren(frag);
 }
