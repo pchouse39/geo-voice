@@ -6,6 +6,7 @@ import { buildPlaceDisplayText } from "../place_display.js";
 import { refreshBookmarksInState, type AppRuntimeState } from "../state.js";
 import type { AutoSyncMode, BookmarkRecord, ThemeMode, UpdateProgress } from "../types.js";
 import { byId, showToast } from "./dom.js";
+import { createIcon } from "./icons.js";
 
 function renderBookmarkCards(
   bookmarks: BookmarkRecord[],
@@ -54,7 +55,9 @@ function renderBookmarkCards(
     const catBadge = document.createElement("span");
     catBadge.className = "cat-badge";
     catBadge.dataset.cat = b.category;
-    catBadge.textContent = categoryLabel(b.category);
+    const catLabel = document.createElement("span");
+    catLabel.textContent = categoryLabel(b.category);
+    catBadge.append(createIcon(b.category, 13), catLabel);
     locEl.appendChild(catBadge);
     if (display.locationText) {
       const areaSpan = document.createElement("span");

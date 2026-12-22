@@ -181,6 +181,23 @@ class TestBuildOfflineDb(unittest.TestCase):
         self.assertEqual(build_offline_db.format_address_display("西門路四段15"), "西門路四段15號")
         self.assertEqual(build_offline_db.format_address_display("民族路二段212號"), "民族路二段212號")
 
+    def test_spatial_deduplication_merges_node_way_and_culture_park(self):
+        import build_offline_db
+
+        rows = [
+            ("k1", "洲仔尾保寧宮", "", "culture", "臺南市", "永康區", "", "", 23.04015, 120.22842, "osm", "t"),
+            ("k2", "洲仔尾保寧宮", "", "culture", "臺南市", "永康區", "保寧路1號", "歷史廟宇", 23.04012, 120.22839, "osm", "t"),
+            ("k3", "延平郡王祠", "", "park", "臺南市", "中西區", "", "", 22.9880, 120.2070, "osm", "t"),
+            ("k4", "延平郡王祠", "", "culture", "臺南市", "中西區", "開山路152號", "", 22.9883, 120.2070, "osm", "t"),
+            ("k5", "善導寺", "", "culture", "臺北市", "中正區", "", "", 25.0445, 121.5229, "osm", "t"),
+            ("k6", "善導寺", "", "transit", "臺北市", "中正區", "", "", 25.0448, 121.5232, "osm", "t"),
+        ]
+        deduped, merged = build_offline_db.deduplicate_rows_spatial(rows)
+        self.assertEqual(merged, 2)
+        self.assertEqual(len(deduped), 4)
+        shandao = [r for r in deduped if r[1] == "善導寺"]
+        self.assertEqual(len(shandao), 2)
+
 
 class TestEnrichCvsStores(unittest.TestCase):
     def test_rejects_corporate_sequence_branch_and_normalizes_brand_prefixes(self):

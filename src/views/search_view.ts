@@ -2,6 +2,7 @@ import { findNearbyPlaces, searchPlacesOffline, setSetting } from "../native/db.
 import { getCurrentGpsPosition } from "../native/location.js";
 import {
   countPlaceNames,
+  deduplicatePlaces,
   isDuplicateInList,
   isGenericPlaceName,
   resolveReferenceLandmark,
@@ -23,14 +24,15 @@ export async function renderSearchView(
   const keyword = input.value;
   byId<HTMLButtonElement>("btn-search-clear").classList.toggle("hidden", !keyword.trim());
 
-  const results = await searchPlacesOffline(state.db, {
+  const rawResults = await searchPlacesOffline(state.db, {
     keyword,
     category: state.searchCategory,
     lat: state.currentLat,
     lng: state.currentLng,
-    limit: 60,
+    limit: 80,
   });
   if (reqSeq !== searchRenderSeq) return;
+  const results = deduplicatePlaces(rawResults).slice(0, 60);
 
   const meta = byId<HTMLElement>("search-meta");
   meta.textContent =

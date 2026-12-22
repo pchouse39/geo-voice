@@ -5,6 +5,7 @@ import { getCurrentGpsPosition } from "../native/location.js";
 import { isOfflineSpeaking, speakOfflineText, stopOfflineSpeech } from "../native/tts.js";
 import {
   countPlaceNames,
+  deduplicatePlaces,
   isDuplicateInList,
   isGenericPlaceName,
   resolveReferenceLandmark,
@@ -13,6 +14,7 @@ import type { AppRuntimeState } from "../state.js";
 import { themeModeLabel } from "../theme.js";
 import type { ThemeMode } from "../types.js";
 import { byId, showToast } from "./dom.js";
+import { createIcon } from "./icons.js";
 import { createPlaceCardElement } from "./place_card.js";
 
 let exploreRenderSeq = 0;
@@ -24,12 +26,15 @@ export function updateThemeButtonLabel(mode: ThemeMode): void {
 export function setTtsButtonState(speaking: boolean, enabled: boolean): void {
   const ttsBtn = byId<HTMLButtonElement>("btn-tts-toggle");
   ttsBtn.disabled = !enabled;
+  const label = document.createElement("span");
   if (speaking) {
     ttsBtn.classList.add("speaking");
-    ttsBtn.textContent = "停止語音";
+    label.textContent = "停止語音";
+    ttsBtn.replaceChildren(createIcon("stop", 14), label);
   } else {
     ttsBtn.classList.remove("speaking");
-    ttsBtn.textContent = "語音朗讀";
+    label.textContent = "語音朗讀";
+    ttsBtn.replaceChildren(createIcon("speaker", 14), label);
   }
 }
 
@@ -43,8 +48,9 @@ export async function renderExploreView(
   const lng = state.currentLng;
   const radiusM = state.currentRadiusM;
 
-  const places = await findNearbyPlaces(state.db, lat, lng, radiusM, "all", 50);
+  const rawPlaces = await findNearbyPlaces(state.db, lat, lng, radiusM, "all", 80);
   if (reqSeq !== exploreRenderSeq) return;
+  const places = deduplicatePlaces(rawPlaces).slice(0, 50);
 
   const township = resolveOfflineTownship(lat, lng, state.townships);
   const guide = buildOfflineGuide({
@@ -161,6 +167,14 @@ export function initExploreView(
   onBookmarkChanged: () => void,
   onCycleTheme: () => Promise<void>
 ): void {
+  const titleEl = byId<HTMLElement>("explore-btn-title");
+  if (!titleEl.querySelector(".ui-icon")) {
+    const label = document.createElement("span");
+    label.textContent = titleEl.textContent || "啟動探索";
+    titleEl.replaceChildren(createIcon("locate", 18), label);
+  }
+  setTtsButtonState(state.isSpeaking, Boolean(state.lastTtsScript));
+
   byId<HTMLButtonElement>("btn-explore-start").addEventListener("click", () => {
     runExploreGps(state, onBookmarkChanged).catch((err) => {
       showToast(err instanceof Error ? err.message : "探索失敗");

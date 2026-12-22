@@ -75,6 +75,111 @@ def build_place_key(cat: str, lat: float, lng: float, name: str) -> str:
     return f"{cat}|{round_half_up_str(lat, 4)}|{round_half_up_str(lng, 4)}|{name.strip()}"
 
 
+def normalize_name_for_dedup(name: str) -> str:
+    s = name.strip().lower().replace("台", "臺")
+    return re.sub(r"[\s·・\-_()（）]", "", s)
+
+
+CHAIN_GENERIC_NAMES = {
+    "7eleven", "全家便利商店", "萊爾富", "ok超商", "蝦皮店到店", "台灣中油", "台塑石油", "加油站", "便利商店", "醫院",
+}
+
+
+def _haversine_m(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
+    r = 6371000.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp, dl = math.radians(lat2 - lat1), math.radians(lng2 - lng1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return r * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
+
+
+def _record_richness(row: Tuple[str, str, str, str, str, str, str, str, float, float, str, str]) -> int:
+    # (pkey, name, branch, cat, city, district, address, summary, lat, lng, source, updated_at)
+    score = 0
+    if row[7]: score += 4  # summary
+    if row[6]: score += 2  # address
+    if row[2]: score += 2  # branch
+    if row[3] == "culture": score += 1  # prefer culture over park on overlap
+    return score
+
+
+def _merge_two_rows(
+    keep: Tuple[str, str, str, str, str, str, str, str, float, float, str, str],
+    drop: Tuple[str, str, str, str, str, str, str, str, float, float, str, str],
+) -> Tuple[str, str, str, str, str, str, str, str, float, float, str, str]:
+    if _record_richness(drop) > _record_richness(keep):
+        primary, secondary = drop, keep
+    else:
+        primary, secondary = keep, drop
+    # On culture+park overlap, always keep category='culture'
+    cat = "culture" if {primary[3], secondary[3]} == {"culture", "park"} else primary[3]
+    return (
+        primary[0],
+        primary[1],
+        primary[2] or secondary[2],
+        cat,
+        primary[4] or secondary[4],
+        primary[5] or secondary[5],
+        primary[6] or secondary[6],
+        primary[7] or secondary[7],
+        primary[8],
+        primary[9],
+        primary[10],
+        primary[11],
+    )
+
+
+def deduplicate_rows_spatial(
+    rows: List[Tuple[str, str, str, str, str, str, str, str, float, float, str, str]]
+) -> Tuple[List[Tuple[str, str, str, str, str, str, str, str, float, float, str, str]], int]:
+    """雙層空間聚類去重：
+    1. 同分類＋同正規化名稱＋同門市（非連鎖無門市名限 ≤ 120m；連鎖無門市名限 ≤ 20m）
+    2. 跨分類僅合併 culture + park 同名且距離 ≤ 80m（嚴格保留 transit / convenience / fuel / hospital）
+    """
+    by_same: Dict[Tuple[str, str, str], List[Tuple[str, str, str, str, str, str, str, str, float, float, str, str]]] = {}
+    for r in rows:
+        nn = normalize_name_for_dedup(r[1])
+        nb = normalize_name_for_dedup(r[2])
+        key = (r[3], nn, nb)
+        bucket = by_same.setdefault(key, [])
+        is_unbranched_chain = (not nb) and (nn in CHAIN_GENERIC_NAMES)
+        threshold_m = 20.0 if is_unbranched_chain else 120.0
+        merged_idx = -1
+        for i, existing in enumerate(bucket):
+            if _haversine_m(existing[8], existing[9], r[8], r[9]) <= threshold_m:
+                merged_idx = i
+                break
+        if merged_idx >= 0:
+            bucket[merged_idx] = _merge_two_rows(bucket[merged_idx], r)
+        else:
+            bucket.append(r)
+
+    stage1 = [item for bucket in by_same.values() for item in bucket]
+
+    # Stage 2: cross-category culture + park within 80m
+    final_rows: List[Tuple[str, str, str, str, str, str, str, str, float, float, str, str]] = []
+    by_name_cp: Dict[str, List[int]] = {}
+    for r in stage1:
+        if r[3] not in ("culture", "park"):
+            final_rows.append(r)
+            continue
+        nn = normalize_name_for_dedup(r[1])
+        idxs = by_name_cp.setdefault(nn, [])
+        merged_at = -1
+        for idx in idxs:
+            existing = final_rows[idx]
+            if existing[3] != r[3] and _haversine_m(existing[8], existing[9], r[8], r[9]) <= 80.0:
+                merged_at = idx
+                break
+        if merged_at >= 0:
+            final_rows[merged_at] = _merge_two_rows(final_rows[merged_at], r)
+        else:
+            idxs.append(len(final_rows))
+            final_rows.append(r)
+
+    return final_rows, len(rows) - len(final_rows)
+
+
 def build_sqlite_db(out_path: Path = OUT_DB_PATH) -> Dict[str, int]:
     attractions: List[Dict[str, Any]] = load_json(ATTRACTIONS_PATH, [])
     pois: List[Dict[str, Any]] = load_json(POIS_PATH, [])
@@ -185,6 +290,8 @@ def build_sqlite_db(out_path: Path = OUT_DB_PATH) -> Dict[str, int]:
         append_feed(attractions, "bundled_attractions", False)
         append_feed(pois, "bundled_pois", True)
 
+        rows, dedup_merged = deduplicate_rows_spatial(rows)
+
         cur.executemany(
             """
             INSERT INTO places
@@ -220,6 +327,7 @@ def build_sqlite_db(out_path: Path = OUT_DB_PATH) -> Dict[str, int]:
         with_addr = sum(1 for r in rows if r[6])
         return {
             "places": len(rows),
+            "dedupMerged": dedup_merged,
             "withBranch": with_branch,
             "withAddress": with_addr,
             "townships": len(townships),
@@ -232,5 +340,5 @@ def build_sqlite_db(out_path: Path = OUT_DB_PATH) -> Dict[str, int]:
 if __name__ == "__main__":
     stats = build_sqlite_db()
     print(
-        f"預載 SQLite 資料庫建置完成：places={stats['places']} 筆（branch={stats['withBranch']}，address={stats['withAddress']}），townships={stats['townships']} 筆，檔案大小={stats['sizeBytes']} bytes（{OUT_DB_PATH}）。"
+        f"預載 SQLite 資料庫建置完成：places={stats['places']} 筆（空間去重合併 {stats['dedupMerged']} 筆，branch={stats['withBranch']}，address={stats['withAddress']}），townships={stats['townships']} 筆，檔案大小={stats['sizeBytes']} bytes（{OUT_DB_PATH}）。"
     )

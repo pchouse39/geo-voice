@@ -57,6 +57,7 @@ import {
   buildPlaceDisplayText,
   computeBearingDeg,
   countPlaceNames,
+  deduplicatePlaces,
   extractRoadHint,
   formatAddressDisplay,
   formatCardinalDirection,
@@ -540,5 +541,137 @@ describe("GeoVoice Capacitor offline engine", () => {
     });
     expect(guideWithBranch.bullets[3]).toContain("7-Eleven · 民族門市");
     expect(guideWithBranch.bullets[1]).toContain("西門路四段15號");
+  });
+
+  it("deduplicates nearby OSM node/way and culture+park overlaps without merging transit or distinct chains", () => {
+    const sample = [
+      // Same culture temple 4.5m apart crossing 0.0001 rounding boundary -> merge & keep summary
+      {
+        place_key: "culture|23.0402|120.2284|洲仔尾保寧宮",
+        name: "洲仔尾保寧宮",
+        category: "culture" as const,
+        city: "臺南市",
+        district: "永康區",
+        address: "",
+        summary: "",
+        lat: 23.04015,
+        lng: 120.22842,
+        source: "osm",
+        updated_at: "2026-12-23T00:00:00Z",
+        distanceM: 50,
+      },
+      {
+        place_key: "culture|23.0401|120.2284|洲仔尾保寧宮",
+        name: "洲仔尾保寧宮",
+        category: "culture" as const,
+        city: "臺南市",
+        district: "永康區",
+        address: "保寧路1號",
+        summary: "歷史廟宇",
+        lat: 23.04012,
+        lng: 120.22839,
+        source: "osm",
+        updated_at: "2026-12-23T00:00:00Z",
+        distanceM: 54,
+      },
+      // Cross-category culture + park within 80m -> merge into culture
+      {
+        place_key: "park|22.9880|120.2070|延平郡王祠",
+        name: "延平郡王祠",
+        category: "park" as const,
+        city: "臺南市",
+        district: "中西區",
+        address: "",
+        summary: "",
+        lat: 22.988,
+        lng: 120.207,
+        source: "osm",
+        updated_at: "2026-12-23T00:00:00Z",
+        distanceM: 120,
+      },
+      {
+        place_key: "culture|22.9883|120.2070|延平郡王祠",
+        name: "延平郡王祠",
+        category: "culture" as const,
+        city: "臺南市",
+        district: "中西區",
+        address: "開山路152號",
+        summary: "國定古蹟",
+        lat: 22.9883,
+        lng: 120.207,
+        source: "osm",
+        updated_at: "2026-12-23T00:00:00Z",
+        distanceM: 140,
+      },
+      // Culture + transit (善導寺 temple & MRT) -> MUST stay separate
+      {
+        place_key: "culture|25.0445|121.5229|善導寺",
+        name: "善導寺",
+        category: "culture" as const,
+        city: "臺北市",
+        district: "中正區",
+        address: "",
+        summary: "",
+        lat: 25.0445,
+        lng: 121.5229,
+        source: "osm",
+        updated_at: "2026-12-23T00:00:00Z",
+        distanceM: 200,
+      },
+      {
+        place_key: "transit|25.0448|121.5232|善導寺",
+        name: "善導寺",
+        category: "transit" as const,
+        city: "臺北市",
+        district: "中正區",
+        address: "",
+        summary: "",
+        lat: 25.0448,
+        lng: 121.5232,
+        source: "osm",
+        updated_at: "2026-12-23T00:00:00Z",
+        distanceM: 220,
+      },
+      // Two unbranched 7-Eleven stores 90m apart -> MUST stay separate (>20m)
+      {
+        place_key: "convenience|25.0400|121.5200|7-Eleven",
+        name: "7-Eleven",
+        category: "convenience" as const,
+        city: "臺北市",
+        district: "中正區",
+        address: "",
+        summary: "",
+        lat: 25.04,
+        lng: 121.52,
+        source: "osm",
+        updated_at: "2026-12-23T00:00:00Z",
+        distanceM: 300,
+      },
+      {
+        place_key: "convenience|25.0408|121.5200|7-Eleven",
+        name: "7-Eleven",
+        category: "convenience" as const,
+        city: "臺北市",
+        district: "中正區",
+        address: "",
+        summary: "",
+        lat: 25.0408,
+        lng: 121.52,
+        source: "osm",
+        updated_at: "2026-12-23T00:00:00Z",
+        distanceM: 390,
+      },
+    ];
+
+    const deduped = deduplicatePlaces(sample);
+    expect(deduped).toHaveLength(6);
+    const baoNing = deduped.find((p) => p.name === "洲仔尾保寧宮");
+    expect(baoNing?.summary).toBe("歷史廟宇");
+    expect(baoNing?.distanceM).toBe(50);
+    const koxinga = deduped.find((p) => p.name === "延平郡王祠");
+    expect(koxinga?.category).toBe("culture");
+    expect(koxinga?.address).toBe("開山路152號");
+    expect(deduped.filter((p) => p.name === "善導寺")).toHaveLength(2);
+    expect(deduped.filter((p) => p.name === "7-Eleven")).toHaveLength(2);
   });
 });

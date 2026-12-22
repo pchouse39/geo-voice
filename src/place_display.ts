@@ -220,6 +220,130 @@ export function normalizeBranchDisplay(name: string, branch: string): string {
   return cleanBranch;
 }
 
+export function normalizeNameForDedup(name: string): string {
+  return name
+    .trim()
+    .toLowerCase()
+    .replace(/台/g, "臺")
+    .replace(/[\s·・\-_()（）]/g, "");
+}
+
+const CHAIN_GENERIC_DEDUP_NAMES = new Set([
+  "7eleven",
+  "全家便利商店",
+  "萊爾富",
+  "ok超商",
+  "蝦皮店到店",
+  "台灣中油",
+  "台塑石油",
+  "加油站",
+  "便利商店",
+  "醫院",
+]);
+
+function placeRichness(p: PlaceRecord): number {
+  let score = 0;
+  if (p.summary) score += 4;
+  if (p.address) score += 2;
+  if (p.branch) score += 2;
+  if (p.category === "culture") score += 1;
+  return score;
+}
+
+function mergePlacePair(a: PlaceRecord, b: PlaceRecord): PlaceRecord {
+  const [primary, secondary] = placeRichness(b) > placeRichness(a) ? [b, a] : [a, b];
+  const category =
+    (primary.category === "culture" && secondary.category === "park") ||
+    (primary.category === "park" && secondary.category === "culture")
+      ? "culture"
+      : primary.category;
+  const dist =
+    typeof a.distanceM === "number" && typeof b.distanceM === "number"
+      ? Math.min(a.distanceM, b.distanceM)
+      : (primary.distanceM ?? secondary.distanceM);
+  return {
+    ...primary,
+    category,
+    branch: primary.branch || secondary.branch || "",
+    address: primary.address || secondary.address || "",
+    summary: primary.summary || secondary.summary || "",
+    city: primary.city || secondary.city || "",
+    district: primary.district || secondary.district || "",
+    distanceM: dist,
+  };
+}
+
+/**
+ * 執行期空間去重防線（避免即時 Overpass 補抓之 node/way 重複質心在列表重複出現）。
+ */
+export function deduplicatePlaces(places: PlaceRecord[]): PlaceRecord[] {
+  const buckets = new Map<string, PlaceRecord[]>();
+  const stage1: PlaceRecord[] = [];
+
+  for (const p of places) {
+    const nn = normalizeNameForDedup(p.name);
+    const nb = normalizeNameForDedup(p.branch ?? "");
+    const key = `${p.category}|${nn}|${nb}`;
+    let list = buckets.get(key);
+    if (!list) {
+      list = [];
+      buckets.set(key, list);
+    }
+    const thresholdM = !nb && CHAIN_GENERIC_DEDUP_NAMES.has(nn) ? 20 : 120;
+    let merged = false;
+    for (let i = 0; i < list.length; i++) {
+      if (haversineDistanceM(list[i].lat, list[i].lng, p.lat, p.lng) <= thresholdM) {
+        list[i] = mergePlacePair(list[i], p);
+        merged = true;
+        break;
+      }
+    }
+    if (!merged) {
+      list.push(p);
+    }
+  }
+  for (const list of buckets.values()) {
+    for (const item of list) stage1.push(item);
+  }
+
+  // Stage 2: cross-category culture + park overlap within 80m
+  const cpMap = new Map<string, number[]>();
+  const out: PlaceRecord[] = [];
+  for (const p of stage1) {
+    if (p.category !== "culture" && p.category !== "park") {
+      out.push(p);
+      continue;
+    }
+    const nn = normalizeNameForDedup(p.name);
+    let idxs = cpMap.get(nn);
+    if (!idxs) {
+      idxs = [];
+      cpMap.set(nn, idxs);
+    }
+    let merged = false;
+    for (const idx of idxs) {
+      if (
+        out[idx].category !== p.category &&
+        haversineDistanceM(out[idx].lat, out[idx].lng, p.lat, p.lng) <= 80
+      ) {
+        out[idx] = mergePlacePair(out[idx], p);
+        merged = true;
+        break;
+      }
+    }
+    if (!merged) {
+      idxs.push(out.length);
+      out.push(p);
+    }
+  }
+
+  // 僅在有距離值時重新排序（避免無 GPS 時 Infinity - Infinity 破壞穩定排序）
+  if (out.some((p) => typeof p.distanceM === "number")) {
+    out.sort((a, b) => (a.distanceM ?? Infinity) - (b.distanceM ?? Infinity));
+  }
+  return out;
+}
+
 export function buildPlaceDisplayText(
   place: PlaceRecord,
   options?: {

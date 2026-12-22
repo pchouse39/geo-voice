@@ -9,6 +9,7 @@ import { applyThemeMode, nextThemeMode, themeModeLabel } from "./theme.js";
 import type { ThemeMode, UpdateProgress } from "./types.js";
 import { APP_VERSION } from "./version.js";
 import { byId, showToast } from "./views/dom.js";
+import { createIcon, type IconName } from "./views/icons.js";
 import {
   initExploreView,
   renderExploreView,
@@ -103,7 +104,16 @@ export async function bootstrapGeoVoiceApp(): Promise<void> {
     setTtsButtonState(false, Boolean(state.lastTtsScript));
   });
 
+  const tabIcons: Record<AppTab, IconName> = {
+    explore: "compass",
+    search: "search",
+    library: "library",
+  };
   document.querySelectorAll<HTMLButtonElement>(".bottom-nav .nav-btn").forEach((btn) => {
+    const tabKey = btn.dataset.tab as AppTab;
+    const label = document.createElement("span");
+    label.textContent = btn.textContent?.trim() || tabKey;
+    btn.replaceChildren(createIcon(tabIcons[tabKey] ?? "compass", 18), label);
     btn.addEventListener("click", async () => {
       const target = btn.dataset.tab as AppTab;
       state.activeTab = target;
