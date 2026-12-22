@@ -465,6 +465,31 @@ export async function toggleBookmark(
   return true;
 }
 
+export async function restoreBookmark(
+  db: DbDatabase,
+  bookmark: BookmarkRecord
+): Promise<void> {
+  await db.run(
+    `INSERT OR REPLACE INTO user_bookmarks
+     (place_key, place_name, branch, category, city, district, address, lat, lng, note, visited_at, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      bookmark.place_key,
+      bookmark.place_name,
+      bookmark.branch ?? "",
+      bookmark.category,
+      bookmark.city,
+      bookmark.district,
+      bookmark.address ?? "",
+      bookmark.lat,
+      bookmark.lng,
+      bookmark.note ?? "",
+      bookmark.visited_at ?? "",
+      bookmark.created_at || new Date().toISOString(),
+    ]
+  );
+}
+
 export async function updateBookmarkNote(
   db: DbDatabase,
   placeKey: string,

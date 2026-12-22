@@ -11,9 +11,37 @@ import {
 import type { AppRuntimeState } from "../state.js";
 import type { PlaceCategory } from "../types.js";
 import { byId, showToast } from "./dom.js";
+import { createIcon, type IconName } from "./icons.js";
 import { createPlaceCardElement } from "./place_card.js";
 
 let searchRenderSeq = 0;
+
+function syncFilterChipsUi(activeCat: PlaceCategory | "all"): void {
+  const labels: Record<PlaceCategory | "all", string> = {
+    all: "全部",
+    culture: "文化景點",
+    park: "公園綠地",
+    market: "市場商圈",
+    transit: "交通車站",
+    convenience: "便利商店",
+    hospital: "醫院診所",
+    fuel: "加油站",
+  };
+  document.querySelectorAll<HTMLButtonElement>("#search-cat-pills .filter-chip").forEach((btn) => {
+    const cat = (btn.dataset.cat as PlaceCategory | "all") || "all";
+    const active = cat === activeCat;
+    btn.classList.toggle("active", active);
+    const lbl = document.createElement("span");
+    lbl.textContent = labels[cat] ?? cat;
+    if (active) {
+      btn.replaceChildren(createIcon("check", 14), lbl);
+    } else if (cat !== "all") {
+      btn.replaceChildren(createIcon(cat as IconName, 14), lbl);
+    } else {
+      btn.replaceChildren(lbl);
+    }
+  });
+}
 
 export async function renderSearchView(
   state: AppRuntimeState,
@@ -38,12 +66,12 @@ export async function renderSearchView(
   meta.textContent =
     state.currentLat !== null
       ? `離線找到 ${results.length} 筆（依目前 GPS 距離排序）`
-      : `離線找到 ${results.length} 筆（可點擊「GPS 排序」計算距離）`;
+      : `離線找到 ${results.length} 筆（點右上準星可依 GPS 距離排序）`;
 
   const listWrap = byId<HTMLElement>("search-list");
   if (!results.length) {
     const empty = document.createElement("p");
-    empty.className = "muted-text";
+    empty.className = "muted-text empty-hint";
     empty.textContent = "查無符合之離線資料。";
     listWrap.replaceChildren(empty);
     return;
@@ -87,6 +115,11 @@ export function initSearchView(
   state: AppRuntimeState,
   onBookmarkChanged: () => void
 ): void {
+  byId<HTMLElement>("search-leading-icon").replaceChildren(createIcon("search", 20));
+  byId<HTMLButtonElement>("btn-search-clear").replaceChildren(createIcon("close", 18));
+  byId<HTMLButtonElement>("btn-search-gps").replaceChildren(createIcon("locate", 20));
+  syncFilterChipsUi(state.searchCategory);
+
   let searchTimer: ReturnType<typeof setTimeout> | null = null;
   let gpsSorting = false;
   const input = byId<HTMLInputElement>("search-input");
@@ -118,14 +151,11 @@ export function initSearchView(
     input.focus();
   });
 
-  document.querySelectorAll<HTMLButtonElement>("#search-cat-pills .pill").forEach((btn) => {
+  document.querySelectorAll<HTMLButtonElement>("#search-cat-pills .filter-chip").forEach((btn) => {
     btn.addEventListener("click", () => {
       clearPendingSearch();
-      document
-        .querySelectorAll("#search-cat-pills .pill")
-        .forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
       state.searchCategory = (btn.dataset.cat as PlaceCategory | "all") || "all";
+      syncFilterChipsUi(state.searchCategory);
       renderSearchView(state, onBookmarkChanged).catch((err) => {
         showToast(err instanceof Error ? err.message : "搜尋失敗");
       });

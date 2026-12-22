@@ -36,8 +36,8 @@ GEO-VOICE/
 │       ├── tw_townships.json             # 台灣完整 368 鄉鎮區中心座標索引
 │       └── data_version.json             # 靜態圖資版本與筆數清單
 ├── public/
-│   ├── index.html                        # 嚴格 CSP 之單頁三視圖殼層（探索／搜尋／本機庫）
-│   ├── css/tokens.css & app.css          # 高對比導航藍橘日夜主題、7 類分類色徽章與 100% rem 樣式
+│   ├── index.html                        # Material Design 3 嚴格 CSP 之四頁籤與 Bottom Sheet 殼層
+│   ├── css/tokens.css & app.css          # M3 Tonal 色階（導航藍橘）、響應式 Navigation Bar/Rail 與 100% rem 樣式
 │   └── js/boot.js & main.js              # 前端進入點
 ├── src/
 │   ├── types.ts & version.ts             # 型別定義與同步版本常數
@@ -48,12 +48,13 @@ GEO-VOICE/
 │   ├── guide_engine.ts                   # 零 API Key 本地導覽規則引擎（含 2026–2027 假日）
 │   ├── app_controller.ts                 # 主流程編排器
 │   ├── views/
-│   │   ├── dom.ts                        # DOM 輔助與 Toast 訊息
+│   │   ├── dom.ts                        # DOM 輔助、M3 Snackbar（含復原動作）與 Dialog 關閉輔助
 │   │   ├── icons.ts                      # 離線 CSP 安全內建線條 SVG 圖示模組（分類／方位箭頭／操作／導覽）
-│   │   ├── place_card.ts                 # 共用景點卡片（同步跨頁收藏狀態）
-│   │   ├── explore_view.ts               # GPS 探索分頁控制器
-│   │   ├── search_view.ts                # 離線關鍵字搜尋分頁控制器
-│   │   └── library_view.ts               # 本機庫、雙軌同步與備份還原分頁控制器
+│   │   ├── place_card.ts                 # 共用景點卡片與單筆操作 Bottom Sheet
+│   │   ├── explore_view.ts               # GPS 探索、Top App Bar、分段半徑鈕、Extended FAB 與 Mini Player
+│   │   ├── search_view.ts                # M3 藥丸搜尋列、Filter Chips 與離線查詢控制器
+│   │   ├── saved_view.ts                 # 個人收藏、即時筆記與刪除復原 Snackbar 控制器
+│   │   └── settings_view.ts              # 離線庫統計、雙軌同步、主題分段鈕、策略單選與備份還原控制器
 │   └── native/
 │       ├── schema.ts                     # SQLite Schema 與批次大小常數
 │       ├── memory_db.ts                  # Web 預覽與單元測試用記憶體資料庫替身

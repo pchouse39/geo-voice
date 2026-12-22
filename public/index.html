@@ -17,30 +17,36 @@
   </head>
   <body>
     <div id="app" class="app-shell">
+      <!-- Tab 1: 探索 -->
       <main id="tab-explore" class="tab-panel active">
-        <button id="btn-explore-start" class="start-btn" type="button">
-          <span id="explore-btn-title" class="start-btn-title">啟動探索</span>
-          <span id="explore-btn-sub" class="start-btn-sub">離線比對 GPS 與手機資料庫</span>
-        </button>
+        <header class="top-app-bar">
+          <div class="top-bar-title-wrap">
+            <h1 id="explore-btn-title" class="top-bar-title">GeoVoice</h1>
+            <p id="explore-btn-sub" class="top-bar-sub">離線比對 GPS 與手機資料庫</p>
+          </div>
+          <div class="top-bar-actions">
+            <button
+              type="button"
+              class="icon-btn"
+              id="btn-theme-toggle"
+              aria-label="切換日夜視覺風格"
+              title="切換日夜視覺風格"
+            ></button>
+            <button
+              type="button"
+              class="icon-btn"
+              id="btn-explore-menu"
+              aria-label="更多探索選項"
+              title="更多選項"
+            ></button>
+          </div>
+        </header>
 
-        <section class="control-strip">
-          <div class="pill-group" id="radius-pills">
-            <button type="button" class="pill active" data-radius="500">500 m</button>
-            <button type="button" class="pill" data-radius="1000">1 km</button>
-            <button type="button" class="pill" data-radius="3000">3 km</button>
-          </div>
-          <div class="action-group">
-            <button type="button" class="pill" id="btn-theme-toggle" title="切換日夜視覺風格">
-              自動
-            </button>
-            <button type="button" class="pill action-pill" id="btn-local-overpass">
-              補抓本區
-            </button>
-            <button type="button" class="pill voice-pill" id="btn-tts-toggle" disabled>
-              語音朗讀
-            </button>
-          </div>
-        </section>
+        <div class="segmented-group" id="radius-pills" role="group" aria-label="探索半徑">
+          <button type="button" class="seg-btn active" data-radius="500">500 m</button>
+          <button type="button" class="seg-btn" data-radius="1000">1 km</button>
+          <button type="button" class="seg-btn" data-radius="3000">3 km</button>
+        </div>
 
         <section id="guide-banner" class="guide-banner hidden">
           <div class="guide-banner-top">
@@ -56,31 +62,46 @@
           <h2 class="section-title">周邊景點與補給</h2>
           <span id="nearby-count" class="section-meta">0 筆</span>
         </section>
-        <div id="nearby-list" class="place-list"></div>
+        <div id="nearby-list" class="place-list">
+          <p class="muted-text empty-hint">點擊右下角「定位探索」，離線比對周邊景點與生活補給。</p>
+        </div>
       </main>
 
+      <!-- Tab 2: 搜尋 -->
       <main id="tab-search" class="tab-panel">
-        <div class="search-bar-wrap">
+        <div class="m3-search-bar">
+          <span id="search-leading-icon" class="search-leading"></span>
           <input
             id="search-input"
             class="search-input"
             type="search"
-            placeholder="離線搜尋全台景點、廟宇、公園、超商、車站..."
+            placeholder="離線搜尋景點、門市、路名、車站..."
             autocomplete="off"
           />
-          <button id="btn-search-clear" class="pill hidden" type="button">清除</button>
-          <button id="btn-search-gps" class="pill gps-pill" type="button">GPS 排序</button>
+          <button
+            id="btn-search-clear"
+            class="icon-btn compact hidden"
+            type="button"
+            aria-label="清除搜尋文字"
+          ></button>
+          <button
+            id="btn-search-gps"
+            class="icon-btn compact gps-action"
+            type="button"
+            aria-label="依 GPS 距離排序"
+            title="依 GPS 距離排序"
+          ></button>
         </div>
 
-        <div id="search-cat-pills" class="scroll-pills">
-          <button type="button" class="pill active" data-cat="all">全部</button>
-          <button type="button" class="pill" data-cat="culture">文化景點</button>
-          <button type="button" class="pill" data-cat="park">公園綠地</button>
-          <button type="button" class="pill" data-cat="market">市場商圈</button>
-          <button type="button" class="pill" data-cat="transit">交通車站</button>
-          <button type="button" class="pill" data-cat="convenience">便利商店</button>
-          <button type="button" class="pill" data-cat="hospital">醫院診所</button>
-          <button type="button" class="pill" data-cat="fuel">加油站</button>
+        <div id="search-cat-pills" class="scroll-chips" role="group" aria-label="地點分類篩選">
+          <button type="button" class="filter-chip active" data-cat="all">全部</button>
+          <button type="button" class="filter-chip" data-cat="culture">文化景點</button>
+          <button type="button" class="filter-chip" data-cat="park">公園綠地</button>
+          <button type="button" class="filter-chip" data-cat="market">市場商圈</button>
+          <button type="button" class="filter-chip" data-cat="transit">交通車站</button>
+          <button type="button" class="filter-chip" data-cat="convenience">便利商店</button>
+          <button type="button" class="filter-chip" data-cat="hospital">醫院診所</button>
+          <button type="button" class="filter-chip" data-cat="fuel">加油站</button>
         </div>
 
         <div class="section-header">
@@ -89,29 +110,42 @@
         <div id="search-list" class="place-list"></div>
       </main>
 
-      <main id="tab-library" class="tab-panel">
-        <section class="card">
+      <!-- Tab 3: 收藏 -->
+      <main id="tab-saved" class="tab-panel">
+        <header class="top-app-bar">
+          <div class="top-bar-title-wrap">
+            <h1 class="top-bar-title">個人收藏</h1>
+            <p id="bookmark-count" class="top-bar-sub">0 筆</p>
+          </div>
+          <div class="top-bar-actions">
+            <button
+              type="button"
+              class="icon-btn"
+              id="btn-saved-menu"
+              aria-label="收藏備份選項"
+              title="備份與匯入"
+            ></button>
+          </div>
+        </header>
+
+        <div id="bookmark-list" class="place-list"></div>
+      </main>
+
+      <!-- Tab 4: 設定 -->
+      <main id="tab-settings" class="tab-panel">
+        <header class="top-app-bar">
+          <div class="top-bar-title-wrap">
+            <h1 class="top-bar-title">設定與本機庫</h1>
+            <p class="top-bar-sub">純單機儲存，無雲端後端</p>
+          </div>
+        </header>
+
+        <section class="settings-card">
           <div class="card-head">
             <h2 class="card-title">離線資料庫狀態</h2>
             <span id="db-version-badge" class="tag-badge">載入中...</span>
           </div>
           <p id="db-stats-text" class="muted-text">讀取統計中...</p>
-          <div class="sync-row">
-            <label for="theme-mode-select" class="field-label">日夜視覺風格</label>
-            <select id="theme-mode-select" class="select-input">
-              <option value="auto">跟隨系統（自動）</option>
-              <option value="light">日間亮色風格</option>
-              <option value="dark">夜間深色風格</option>
-            </select>
-          </div>
-          <div class="sync-row">
-            <label for="auto-sync-select" class="field-label">自動更新策略</label>
-            <select id="auto-sync-select" class="select-input">
-              <option value="wifi">僅 Wi-Fi 自動檢查（每 7 天）</option>
-              <option value="always">有網路時自動檢查（每 7 天）</option>
-              <option value="off">關閉自動檢查（純手動）</option>
-            </select>
-          </div>
           <div class="btn-row">
             <button id="btn-sync-static" class="btn-primary" type="button">
               檢查全台圖資更新
@@ -123,11 +157,27 @@
           <p id="sync-status-msg" class="status-msg hidden"></p>
         </section>
 
-        <section class="card">
-          <div class="card-head">
-            <h2 class="card-title">個人收藏與足跡</h2>
-            <span id="bookmark-count" class="section-meta">0 筆</span>
+        <section class="settings-card">
+          <h2 class="card-title">外觀與同步</h2>
+          <div class="sync-row">
+            <span class="field-label">日夜視覺風格</span>
+            <div class="segmented-group" id="theme-segmented" role="group" aria-label="日夜視覺風格">
+              <button type="button" class="seg-btn" data-theme="auto">自動</button>
+              <button type="button" class="seg-btn" data-theme="light">日間</button>
+              <button type="button" class="seg-btn" data-theme="dark">夜間</button>
+            </div>
           </div>
+          <button type="button" class="list-row-btn" id="btn-open-sync-policy">
+            <span class="list-row-main">
+              <span class="list-row-title">自動更新策略</span>
+              <span id="auto-sync-summary" class="list-row-sub">僅 Wi-Fi 自動檢查（每 7 天）</span>
+            </span>
+            <span class="list-row-trailing" id="sync-policy-chevron"></span>
+          </button>
+        </section>
+
+        <section class="settings-card">
+          <h2 class="card-title">備份與還原</h2>
           <div class="btn-row">
             <button id="btn-export-bookmarks" class="btn-secondary" type="button">
               匯出 JSON 備份
@@ -140,36 +190,122 @@
               貼上 JSON 匯入
             </button>
           </div>
-          <div id="bookmark-list" class="place-list"></div>
         </section>
+
+        <footer class="app-footer">
+          <span id="footer-version" class="footer-version"></span>
+        </footer>
       </main>
 
-      <dialog id="import-dialog" class="modal-dialog" closedby="any">
-        <h3 class="card-title">貼上備份 JSON 內容</h3>
-        <textarea
-          id="import-json-textarea"
-          class="note-input dialog-textarea"
-          rows="7"
-          placeholder='{"app":"GeoVoice","bookmarks":[...]}'
-        ></textarea>
-        <div class="btn-row">
-          <button id="btn-import-cancel" class="btn-secondary" type="button">取消</button>
-          <button id="btn-import-confirm" class="btn-primary" type="button">確認匯入</button>
+      <!-- Docked TTS Mini Player -->
+      <aside id="tts-mini-player" class="tts-mini-player hidden" aria-label="語音導覽播放器">
+        <div class="tts-mini-info">
+          <span id="tts-mini-title" class="tts-mini-title">已備妥離線導覽腳本</span>
+          <span id="tts-mini-sub" class="tts-mini-sub">點擊右側按需啟動語音</span>
         </div>
-      </dialog>
+        <button type="button" class="voice-pill" id="btn-tts-toggle" disabled>
+          語音朗讀
+        </button>
+      </aside>
 
-      <div id="global-toast" class="toast hidden"></div>
+      <!-- Extended FAB (Explore Tab) -->
+      <button id="btn-explore-start" class="extended-fab" type="button">
+        <span id="explore-fab-icon" class="fab-icon"></span>
+        <span id="explore-fab-label">定位探索</span>
+      </button>
 
-      <footer class="app-footer">
-        <span id="footer-version" class="footer-version"></span>
-      </footer>
+      <!-- M3 Snackbar -->
+      <div id="global-toast" class="snackbar hidden" role="status" aria-live="polite">
+        <span id="snackbar-msg" class="snackbar-msg"></span>
+        <button id="snackbar-action" class="snackbar-action hidden" type="button"></button>
+      </div>
 
+      <!-- M3 Adaptive Navigation Bar / Rail -->
       <nav class="bottom-nav" aria-label="主要導覽">
-        <button type="button" class="nav-btn active" data-tab="explore">探索</button>
-        <button type="button" class="nav-btn" data-tab="search">搜尋</button>
-        <button type="button" class="nav-btn" data-tab="library">本機庫</button>
+        <button type="button" class="nav-btn active" data-tab="explore">
+          <span class="nav-indicator"></span>
+          <span class="nav-label">探索</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="search">
+          <span class="nav-indicator"></span>
+          <span class="nav-label">搜尋</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="saved">
+          <span class="nav-indicator"></span>
+          <span class="nav-label">收藏</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="settings">
+          <span class="nav-indicator"></span>
+          <span class="nav-label">設定</span>
+        </button>
       </nav>
     </div>
+
+    <!-- Modal Bottom Sheet: Explore Overflow Menu -->
+    <dialog id="explore-menu-sheet" class="bottom-sheet" closedby="any">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <h2 class="sheet-title">探索選項</h2>
+      <div class="sheet-list">
+        <button type="button" class="sheet-item" id="sheet-explore-overpass">補抓此區 3 km（Overpass）</button>
+        <button type="button" class="sheet-item" id="sheet-explore-static">檢查全台圖資更新</button>
+        <button type="button" class="sheet-item" id="sheet-explore-relocate">重新定位並比對</button>
+      </div>
+    </dialog>
+
+    <!-- Modal Bottom Sheet: Saved Backup Menu -->
+    <dialog id="saved-menu-sheet" class="bottom-sheet" closedby="any">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <h2 class="sheet-title">收藏備份與匯入</h2>
+      <div class="sheet-list">
+        <button type="button" class="sheet-item" id="sheet-saved-export">匯出 JSON 備份</button>
+        <label class="sheet-item file-sheet-item">
+          選取 JSON 檔案匯入
+          <input id="input-import-bookmarks-saved" type="file" accept=".json,application/json" hidden />
+        </label>
+        <button type="button" class="sheet-item" id="sheet-saved-paste">貼上 JSON 匯入</button>
+      </div>
+    </dialog>
+
+    <!-- Modal Bottom Sheet: Place Quick Actions -->
+    <dialog id="place-action-sheet" class="bottom-sheet" closedby="any">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <h2 id="place-sheet-title" class="sheet-title">地點操作</h2>
+      <p id="place-sheet-sub" class="sheet-sub"></p>
+      <div class="sheet-list">
+        <button type="button" class="sheet-item" id="place-sheet-save">加入收藏</button>
+        <button type="button" class="sheet-item" id="place-sheet-copy">複製位置資訊</button>
+        <button type="button" class="sheet-item" id="place-sheet-map">開啟外部地圖導航</button>
+        <button type="button" class="sheet-item" id="place-sheet-speak">語音朗讀此地點</button>
+      </div>
+    </dialog>
+
+    <!-- Modal Bottom Sheet: Auto Sync Policy Radio -->
+    <dialog id="sync-policy-sheet" class="bottom-sheet" closedby="any">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <h2 class="sheet-title">自動更新策略</h2>
+      <div class="sheet-list" id="sync-policy-options">
+        <button type="button" class="sheet-item" data-policy="wifi">僅 Wi-Fi 自動檢查（每 7 天）</button>
+        <button type="button" class="sheet-item" data-policy="always">有網路時自動檢查（每 7 天）</button>
+        <button type="button" class="sheet-item" data-policy="off">關閉自動檢查（純手動）</button>
+      </div>
+    </dialog>
+
+    <!-- Modal Bottom Sheet: Import JSON Paste -->
+    <dialog id="import-dialog" class="bottom-sheet" closedby="any">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <h2 class="sheet-title">貼上備份 JSON 內容</h2>
+      <textarea
+        id="import-json-textarea"
+        class="note-input dialog-textarea"
+        rows="7"
+        placeholder='{"app":"GeoVoice","bookmarks":[...]}'
+      ></textarea>
+      <div class="btn-row">
+        <button id="btn-import-cancel" class="btn-secondary" type="button">取消</button>
+        <button id="btn-import-confirm" class="btn-primary" type="button">確認匯入</button>
+      </div>
+    </dialog>
+
     <script type="module" src="js/main.js"></script>
   </body>
 </html>

@@ -20,22 +20,69 @@ import { createPlaceCardElement } from "./place_card.js";
 let exploreRenderSeq = 0;
 
 export function updateThemeButtonLabel(mode: ThemeMode): void {
-  byId<HTMLButtonElement>("btn-theme-toggle").textContent = themeModeLabel(mode);
+  const btn = byId<HTMLButtonElement>("btn-theme-toggle");
+  btn.title = `日夜風格：${themeModeLabel(mode)}（點擊切換）`;
+  btn.setAttribute("aria-label", btn.title);
+  btn.replaceChildren(createIcon("sun-moon", 20));
 }
 
-export function setTtsButtonState(speaking: boolean, enabled: boolean): void {
+function updateRadiusSegmentedUi(radiusM: number): void {
+  document.querySelectorAll<HTMLButtonElement>("#radius-pills .seg-btn").forEach((btn) => {
+    const r = Number(btn.dataset.radius) || 500;
+    const active = r === radiusM;
+    btn.classList.toggle("active", active);
+    const label = document.createElement("span");
+    label.textContent = r >= 1000 ? `${r / 1000} km` : `${r} m`;
+    if (active) {
+      btn.replaceChildren(createIcon("check", 14), label);
+    } else {
+      btn.replaceChildren(label);
+    }
+  });
+}
+
+export function setTtsButtonState(
+  speaking: boolean,
+  enabled: boolean,
+  activeTab: string = "explore",
+  areaLabel?: string
+): void {
   const ttsBtn = byId<HTMLButtonElement>("btn-tts-toggle");
+  const player = byId<HTMLElement>("tts-mini-player");
+  const fab = byId<HTMLButtonElement>("btn-explore-start");
   ttsBtn.disabled = !enabled;
+
   const label = document.createElement("span");
   if (speaking) {
     ttsBtn.classList.add("speaking");
-    label.textContent = "停止語音";
+    label.textContent = "停止";
     ttsBtn.replaceChildren(createIcon("stop", 14), label);
+    byId<HTMLElement>("tts-mini-title").textContent = areaLabel || "正在朗讀導覽";
+    byId<HTMLElement>("tts-mini-sub").textContent = "Android 離線語音播報中";
   } else {
     ttsBtn.classList.remove("speaking");
     label.textContent = "語音朗讀";
     ttsBtn.replaceChildren(createIcon("speaker", 14), label);
+    byId<HTMLElement>("tts-mini-title").textContent = areaLabel || "已備妥離線導覽腳本";
+    byId<HTMLElement>("tts-mini-sub").textContent = "點擊右側按需啟動語音";
   }
+
+  const showPlayer = enabled && (activeTab === "explore" || speaking);
+  player.classList.toggle("hidden", !showPlayer);
+  fab.classList.toggle("raised", showPlayer && activeTab === "explore");
+}
+
+export function syncExploreChromeVisibility(state: AppRuntimeState): void {
+  const isExplore = state.activeTab === "explore";
+  const fab = byId<HTMLButtonElement>("btn-explore-start");
+  fab.classList.toggle("hidden", !isExplore);
+  const titleText = byId<HTMLElement>("explore-btn-title").textContent || undefined;
+  setTtsButtonState(
+    state.isSpeaking,
+    Boolean(state.lastTtsScript),
+    state.activeTab,
+    titleText === "GeoVoice" ? undefined : titleText
+  );
 }
 
 export async function renderExploreView(
@@ -89,15 +136,15 @@ export async function renderExploreView(
   bulletsWrap.replaceChildren(bulletsFrag);
 
   state.lastTtsScript = guide.ttsScript;
-  setTtsButtonState(state.isSpeaking, Boolean(state.lastTtsScript));
+  setTtsButtonState(state.isSpeaking, Boolean(state.lastTtsScript), state.activeTab, guide.areaLabel);
 
   byId<HTMLElement>("nearby-count").textContent = `${places.length} 筆`;
   const listWrap = byId<HTMLElement>("nearby-list");
 
   if (!places.length) {
     const empty = document.createElement("p");
-    empty.className = "muted-text";
-    empty.textContent = "目前半徑內無離線紀錄，可切換為 1 km / 3 km 或點擊「補抓本區」。";
+    empty.className = "muted-text empty-hint";
+    empty.textContent = "目前半徑內無離線紀錄，可切換為 1 km / 3 km 或點擊右上選單「補抓此區」。";
     listWrap.replaceChildren(empty);
     return;
   }
@@ -128,11 +175,11 @@ export async function runExploreGps(
   if (state.isLocating) return;
   state.isLocating = true;
 
-  const startBtn = byId<HTMLButtonElement>("btn-explore-start");
-  const btnTitle = byId<HTMLElement>("explore-btn-title");
+  const fab = byId<HTMLButtonElement>("btn-explore-start");
+  const fabLabel = byId<HTMLElement>("explore-fab-label");
   const btnSub = byId<HTMLElement>("explore-btn-sub");
-  startBtn.classList.add("loading");
-  btnTitle.textContent = "GPS 比對中...";
+  fab.classList.add("loading");
+  fabLabel.textContent = "比對中...";
   btnSub.textContent = "正在檢索手機 SQLite 離線資料庫";
 
   try {
@@ -151,12 +198,13 @@ export async function runExploreGps(
         : pos.source === "cached"
           ? "快取座標"
           : "預設座標";
-    btnSub.textContent = `點擊重新比對（${accTxt}）`;
+    btnSub.textContent = `離線資料庫比對完成（${accTxt}）`;
+    fabLabel.textContent = "重新定位";
   } catch (err) {
-    btnTitle.textContent = "啟動探索";
+    fabLabel.textContent = "定位探索";
     btnSub.textContent = err instanceof Error ? err.message : "定位失敗";
   } finally {
-    startBtn.classList.remove("loading");
+    fab.classList.remove("loading");
     state.isLocating = false;
   }
 }
@@ -164,16 +212,48 @@ export async function runExploreGps(
 export function initExploreView(
   state: AppRuntimeState,
   onTriggerLocalOverpass: () => Promise<void>,
+  onTriggerStaticSync: () => Promise<void>,
   onBookmarkChanged: () => void,
   onCycleTheme: () => Promise<void>
 ): void {
-  const titleEl = byId<HTMLElement>("explore-btn-title");
-  if (!titleEl.querySelector(".ui-icon")) {
-    const label = document.createElement("span");
-    label.textContent = titleEl.textContent || "啟動探索";
-    titleEl.replaceChildren(createIcon("locate", 18), label);
-  }
-  setTtsButtonState(state.isSpeaking, Boolean(state.lastTtsScript));
+  byId<HTMLElement>("explore-fab-icon").replaceChildren(createIcon("locate", 20));
+  const menuBtn = byId<HTMLButtonElement>("btn-explore-menu");
+  menuBtn.replaceChildren(createIcon("more-vert", 20));
+  updateRadiusSegmentedUi(state.currentRadiusM);
+
+  const setSheetItem = (id: string, icon: Parameters<typeof createIcon>[0], text: string) => {
+    const el = byId<HTMLElement>(id);
+    const lbl = document.createElement("span");
+    lbl.textContent = text;
+    el.replaceChildren(createIcon(icon, 18), lbl);
+  };
+  setSheetItem("sheet-explore-overpass", "sync", "補抓此區 3 km（Overpass）");
+  setSheetItem("sheet-explore-static", "database", "檢查全台圖資更新");
+  setSheetItem("sheet-explore-relocate", "locate", "重新定位並比對");
+
+  const menuSheet = byId<HTMLDialogElement>("explore-menu-sheet");
+  menuBtn.addEventListener("click", () => menuSheet.showModal());
+
+  byId<HTMLButtonElement>("sheet-explore-overpass").addEventListener("click", () => {
+    menuSheet.close();
+    onTriggerLocalOverpass().catch((err) => {
+      showToast(err instanceof Error ? err.message : "補抓本區失敗");
+    });
+  });
+
+  byId<HTMLButtonElement>("sheet-explore-static").addEventListener("click", () => {
+    menuSheet.close();
+    onTriggerStaticSync().catch((err) => {
+      showToast(err instanceof Error ? err.message : "更新檢查失敗");
+    });
+  });
+
+  byId<HTMLButtonElement>("sheet-explore-relocate").addEventListener("click", () => {
+    menuSheet.close();
+    runExploreGps(state, onBookmarkChanged).catch((err) => {
+      showToast(err instanceof Error ? err.message : "探索失敗");
+    });
+  });
 
   byId<HTMLButtonElement>("btn-explore-start").addEventListener("click", () => {
     runExploreGps(state, onBookmarkChanged).catch((err) => {
@@ -181,11 +261,10 @@ export function initExploreView(
     });
   });
 
-  document.querySelectorAll<HTMLButtonElement>("#radius-pills .pill").forEach((btn) => {
+  document.querySelectorAll<HTMLButtonElement>("#radius-pills .seg-btn").forEach((btn) => {
     btn.addEventListener("click", async () => {
-      document.querySelectorAll("#radius-pills .pill").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
       state.currentRadiusM = Number(btn.dataset.radius) || 500;
+      updateRadiusSegmentedUi(state.currentRadiusM);
       try {
         await renderExploreView(state, onBookmarkChanged);
       } catch (err) {
@@ -195,21 +274,22 @@ export function initExploreView(
   });
 
   byId<HTMLButtonElement>("btn-tts-toggle").addEventListener("click", async () => {
+    const titleText = byId<HTMLElement>("explore-btn-title").textContent || undefined;
     try {
       const active = state.isSpeaking || (await isOfflineSpeaking());
       if (active) {
         await stopOfflineSpeech();
         state.isSpeaking = false;
-        setTtsButtonState(false, Boolean(state.lastTtsScript));
+        setTtsButtonState(false, Boolean(state.lastTtsScript), state.activeTab, titleText);
         return;
       }
       if (!state.lastTtsScript) return;
       state.isSpeaking = true;
-      setTtsButtonState(true, true);
+      setTtsButtonState(true, true, state.activeTab, titleText);
       await speakOfflineText(state.lastTtsScript);
     } catch {
       state.isSpeaking = false;
-      setTtsButtonState(false, Boolean(state.lastTtsScript));
+      setTtsButtonState(false, Boolean(state.lastTtsScript), state.activeTab, titleText);
       showToast("語音播報失敗，請確認裝置已安裝中文語音包");
     }
   });
@@ -217,11 +297,6 @@ export function initExploreView(
   byId<HTMLButtonElement>("btn-theme-toggle").addEventListener("click", () => {
     onCycleTheme().catch((err) => {
       showToast(err instanceof Error ? err.message : "切換風格失敗");
-    });
-  });
-  byId<HTMLButtonElement>("btn-local-overpass").addEventListener("click", () => {
-    onTriggerLocalOverpass().catch((err) => {
-      showToast(err instanceof Error ? err.message : "補抓本區失敗");
     });
   });
 }

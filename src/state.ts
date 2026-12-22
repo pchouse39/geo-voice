@@ -7,7 +7,7 @@ import type {
 } from "./types.js";
 import { listBookmarks } from "./native/db.js";
 
-export type AppTab = "explore" | "search" | "library";
+export type AppTab = "explore" | "search" | "saved" | "settings";
 
 export interface AppRuntimeState {
   db: DbDatabase;

@@ -43,6 +43,7 @@ import {
   getThemeMode,
   MemoryGeoDb,
   openOfflineDatabase,
+  restoreBookmark,
   searchPlacesOffline,
   setSetting,
   toggleBookmark,
@@ -312,8 +313,14 @@ describe("GeoVoice Capacitor offline engine", () => {
 
     const toggledOn = await toggleBookmark(db, db.places[0]);
     expect(toggledOn).toBe(true);
+    const snapshot = { ...db.bookmarks[0], note: "重要筆記" };
     const toggledOff = await toggleBookmark(db, db.places[0]);
     expect(toggledOff).toBe(false);
+    expect(db.bookmarks).toHaveLength(0);
+    await restoreBookmark(db, snapshot);
+    expect(db.bookmarks).toHaveLength(1);
+    expect(db.bookmarks[0].note).toBe("重要筆記");
+    await toggleBookmark(db, db.places[0]);
     expect(db.bookmarks).toHaveLength(0);
 
     await expect(importBookmarksJson(db, "{not-valid-json")).rejects.toThrow("JSON 格式無效");

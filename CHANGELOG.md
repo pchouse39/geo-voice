@@ -3,6 +3,9 @@
 本檔案記錄各發佈版本的功能演進、離線資料庫規模與架構調整。
 
 <!-- RELEASE_ENTRIES -->
+## [3.6.0] - 2026-12-23
+- 導入完整 Material You (Material Design 3) 導覽與功能表架構：Tonal 色階、4 頁籤（探索/搜尋/收藏/設定）含 Navigation Bar/Rail 響應式切換、Small Top App Bar、分段半徑/主題鈕、藥丸搜尋列與 Filter Chips、Extended FAB、TTS Mini Player、原生 dialog Bottom Sheet 與 Snackbar 刪除復原
+
 ## [3.5.0] - 2026-12-23
 - 雙層空間去重（合併 572 筆 node/way 與 culture/park 重疊，46335 筆零 120m 重複）並導入離線 CSP 安全內建線條 SVG 重點圖示（7 類分類、動態方位箭頭、操作鈕與底部導覽）
 
